@@ -1,36 +1,83 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Text.RegularExpressions;
+using Sincere.Engine;
 
 namespace Sincere.App;
 
 // Ianitor's look, ported measure for measure from IanitorTheme.ps1, IanitorCommon.ps1 and ianitor-hardware.ps1. The
 // design is its author's: keep it as it is there, and make anything new in the same way.
 
-/// <summary>Ianitor's two palettes. The theme picked in Roda's settings decides, as in every Ianitor window.</summary>
+/// <summary>The colours of one theme. Dark and Light are Ianitor's; the others are from Roda's theme files.</summary>
+internal sealed class Palette(params int[] c)
+{
+    public Color this[int i] => Color.FromArgb(unchecked((int)0xFF000000) | c[i]);
+}
+
+/// <summary>The theme picked in Roda's settings. It changes colours only: the look is Ianitor's in all of them.</summary>
 internal static class Theme
 {
-    public static readonly bool Light = IsLight();
+    private static readonly Dictionary<RodaTheme, Palette> palettes = new()
+    {
+        [RodaTheme.Dark] = new(0x171C27, 0x121722, 0x1E2535, 0x2A3344, 0x313B4F, 0xE8A33D, 0xFFF6E2, 0xE6E9EF, 0x8A93A3, 0x5A6678, 0x7FB98A, 0xE8A33D, 0xD9776B),
+        [RodaTheme.Light] = new(0xFFFFFF, 0xEEF0F5, 0xF5F6FA, 0xECDFBD, 0xD9DDE7, 0x8A6410, 0x12161F, 0x1D2330, 0x636B7D, 0x9AA1B0, 0x2E7D46, 0x8A6410, 0xB3382C),
+        [RodaTheme.Glass] = new(0x1C212C, 0x14171F, 0x262C3A, 0x303848, 0x4A5468, 0xD4A94F, 0xF4F6FA, 0xF4F6FA, 0xB8C0D0, 0x8A94A8, 0x7FB98A, 0xE8A33D, 0xD9776B),
+        [RodaTheme.MetalLight] = new(0xF0F1F3, 0xD9DCE1, 0xE9EBEE, 0xC9D3DF, 0x8E949C, 0x3C5F86, 0x1D2330, 0x1D2330, 0x5A616C, 0x8E949C, 0x26703D, 0x7A570C, 0xA83226),
+        [RodaTheme.MetalDark] = new(0x2C3036, 0x24282D, 0x3A3F46, 0x4A5058, 0x5D636C, 0x8FB4DE, 0xE8EAEE, 0xE8EAEE, 0xA9AFB8, 0x7A828D, 0x7FB98A, 0xE8A33D, 0xE58B7F),
+    };
 
-    public static readonly Color Slate = Of(0xFFFFFF, 0x171C27), SlateDark = Of(0xEEF0F5, 0x121722), SlateRise = Of(0xF5F6FA, 0x1E2535), SlateSel = Of(0xECDFBD, 0x2A3344),
-        Line = Of(0xD9DDE7, 0x313B4F), Amber = Of(0x8A6410, 0xE8A33D), WhiteWarm = Of(0x12161F, 0xFFF6E2), Text = Of(0x1D2330, 0xE6E9EF), TextDim = Of(0x636B7D, 0x8A93A3),
-        TextFaint = Of(0x9AA1B0, 0x5A6678), Good = Of(0x2E7D46, 0x7FB98A), Warn = Of(0x8A6410, 0xE8A33D), Bad = Of(0xB3382C, 0xD9776B);
+    private static readonly string settings = Environment.GetEnvironmentVariable("SINCERE_RODA_SETTINGS") is { Length: > 0 } test ? test
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roda", "settings.json");
+
+    private static DateTime readAt;
+
+    public static RodaTheme Current { get; private set; } = Read() ?? RodaTheme.Dark;
+
+    private static Palette P => palettes[Current];
+
+    public static bool IsLight => Current is RodaTheme.Light or RodaTheme.MetalLight;
+
+    public static Color Slate => P[0];
+    public static Color SlateDark => P[1];
+    public static Color SlateRise => P[2];
+    public static Color SlateSel => P[3];
+    public static Color Line => P[4];
+    public static Color Amber => P[5];
+    public static Color WhiteWarm => P[6];
+    public static Color Text => P[7];
+    public static Color TextDim => P[8];
+    public static Color TextFaint => P[9];
+    public static Color Good => P[10];
+    public static Color Warn => P[11];
+    public static Color Bad => P[12];
+
+    /// <summary>True when Roda's theme has changed since the last look. A file that is being written is read next time.</summary>
+    public static bool Changed()
+    {
+        if (Read() is not { } now || now == Current) return false;
+        Current = now;
+        return true;
+    }
+
+    /// <summary>Null when nothing new can be said.</summary>
+    private static RodaTheme? Read()
+    {
+        if (Environment.GetEnvironmentVariable("IANITOR_THEME") is { Length: > 0 } wanted) return RodaThemes.Named(wanted);
+        try
+        {
+            if (!File.Exists(settings)) return RodaTheme.Dark;
+            var written = File.GetLastWriteTimeUtc(settings);
+            if (written == readAt) return null;
+            // Shared with everything: Roda must always be able to write it.
+            using var file = new StreamReader(new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            var theme = RodaThemes.FromSettings(file.ReadToEnd());
+            if (theme is not null) readAt = written;
+            return theme;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
 
     public static readonly Font Ui = new("Calibri", 11), UiBold = new("Calibri", 11, FontStyle.Bold), Head = new("Calibri", 15, FontStyle.Bold), Small = new("Calibri", 9.5f),
         Credit = new("Calibri", 9), Mono = new("Consolas", 10.5f);
-
-    private static Color Of(int light, int dark) => Color.FromArgb(unchecked((int)0xFF000000) | (Light ? light : dark));
-
-    private static bool IsLight()
-    {
-        if (Environment.GetEnvironmentVariable("IANITOR_THEME")?.Trim() is { Length: > 0 } wanted) return wanted.Equals("light", StringComparison.OrdinalIgnoreCase);
-        try
-        {
-            var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roda", "settings.json");
-            return File.Exists(file) && Regex.Match(File.ReadAllText(file), "\"Theme\"\\s*:\\s*\"([^\"]*)\"").Groups[1].Value == "Ianitor Light";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
 
     /// <summary>Green, amber or red for each part: processors and graphics run hotter than disks and memory.</summary>
     public static Color Temp(string kind, double? celsius)

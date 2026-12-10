@@ -101,6 +101,7 @@ public static class Hw
 
     // ---- the summary ----
 
+    /// <summary>One row for each part. Several disks are one line each.</summary>
     public static IReadOnlyList<(string Key, string Label, string Main, string Sub)> Summary(HardwareModel m)
     {
         var rows = new List<(string, string, string, string)>
@@ -114,7 +115,7 @@ public static class Hw
         var mem = m.Memory;
         rows.Add(mem.TotalBytes > 0
             ? ("memory", "Memory", Bytes(mem.TotalBytes, true) + (mem.Type.Length > 0 ? " " + mem.Type + (mem.Speed > 0 ? "-" + mem.Speed : "") : "")
-                + (mem.Soldered ? ", soldered on the board" : mem.Slots > 0 ? $", {mem.Sticks.Count} of {mem.Slots} slots used" : ""),
+                + (mem.Soldered ? ", soldered on the board" : mem.SlotsSure ? $", {mem.Sticks.Count} of {mem.Slots} slots used" : ""),
                 string.Join(" + ", mem.Sticks.GroupBy(s => Bytes(s.Bytes, true)).Select(g => $"{g.Count()} x {g.Key}")))
             : ("memory", "Memory", "Not available", ""));
 
@@ -125,12 +126,14 @@ public static class Hw
                 Join(", ", b.Firmware, secure is not null ? "Secure Boot: " + secure : b.SecureBoot is { } on ? on ? "Secure Boot on" : "Secure Boot off" : null)) ?? ""));
 
         rows.Add(("gpu", "Graphics", Join(", ", [.. m.Cards.Select(g => g.Name)]) ?? "Not available",
-            m.Displays.Count > 0 ? $"{m.Displays.Count} display{S(m.Displays.Count)}: {string.Join(", ", m.Displays.Select(d => $"{d.W} x {d.H}"))}" : ""));
+            m.Displays.Count > 0 && m.Displays.All(d => d.Screen is not null)
+                ? string.Join(", ", m.Displays.GroupBy(d => d.Screen).Select(g => (g.Count() > 1 ? $"{g.Count()} x " : "") + g.Key))
+            : m.Displays.Count > 0 ? $"{m.Displays.Count} display{S(m.Displays.Count)}: {string.Join(", ", m.Displays.Select(d => $"{d.W} x {d.H}"))}" : ""));
 
         var outer = m.Storage.Where(d => d.IsStick || d.Disk.Bus == "USB").ToList();
         var inner = m.Storage.Except(outer).ToList();
         rows.Add(("storage", "Storage", inner.Count > 0
-                ? string.Join("; ", inner.Select(d => $"{(d.Disk.Model.Length > 0 ? d.Disk.Model : d.Kind)} {Bytes(d.Disk.Size)}{(d.Disk.Health.Length > 0 ? " - health " + Health(d.Disk.Health) : "")}"))
+                ? string.Join("\n", inner.Select(d => $"{(d.Disk.Model.Length > 0 ? d.Disk.Model : d.Kind)} {Bytes(d.Disk.Size)}{(d.Disk.Health.Length > 0 ? (inner.Count > 1 ? " - " : " - health ") + Health(d.Disk.Health) : "")}"))
                 : outer.Count > 0 ? "Only USB disks found" : "No disks found",
             string.Join(", ", outer.Select(d => $"{d.Kind} {Bytes(d.Disk.Size)}{(d.IsStick ? " (Ianitor)" : "")}"))));
 
@@ -190,7 +193,8 @@ public static class Hw
 
     public static List<(string Name, string Value)> Memory(MemoryInfo m) => Facts(("Installed", Bytes(m.TotalBytes, true)),
         ("Type", m.Type.Length > 0 ? m.Type + (m.Speed > 0 ? $", {m.Speed} MT/s" : "") : null),
-        ("Slots", m.Soldered ? "None: soldered on the board, cannot be upgraded" : m.Slots > 0 ? $"{m.Sticks.Count} of {m.Slots} used" : null),
+        ("Slots", m.Soldered ? "None: soldered on the board, cannot be upgraded" : m.SlotsSure ? $"{m.Sticks.Count} of {m.Slots} used"
+            : m.Slots > 0 ? $"{m.Sticks.Count} in use. The firmware says {m.Slots} slots but lists {m.Listed}, so the total is not certain." : null),
         ("Board maximum", m.MaxBytes > 0 ? Bytes(m.MaxBytes, true) : null));
 
     public static List<(string Name, string Value)> Board(Board b)
@@ -233,7 +237,7 @@ public static class Hw
         Head("SUMMARY");
         foreach (var r in Summary(m))
         {
-            Rows([(r.Label, r.Main)]);
+            Rows([(r.Label, r.Main.Replace("\n", "; "))]);
             if (r.Sub.Length > 0) Rows([("", r.Sub)]);
             if (bars.TryGetValue(r.Key, out var l)) Rows([("", string.Join(", ", l.Select(x => Join(" ", x.Label, x.Text))))]);
         }
@@ -257,7 +261,7 @@ public static class Hw
         }
         Head("GRAPHICS");
         foreach (var g in m.Cards) Rows(Card(g));
-        foreach (var d in m.Displays) b.AppendLine($"  {d.Name}: {d.W} x {d.H}{(d.Primary ? " (main)" : "")}");
+        foreach (var d in m.Displays) b.AppendLine($"  {d.Name}: {Join(", ", d.Screen, $"{d.W} x {d.H}")}{(d.Primary ? " (main)" : "")}");
         Head("STORAGE");
         foreach (var d in m.Storage) { Rows(Disk(d)); b.AppendLine(); }
         b.AppendLine("NETWORK");

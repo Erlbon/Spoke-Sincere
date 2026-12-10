@@ -12,7 +12,7 @@ internal sealed partial class MainForm
     private int throttles, hotThrottles;
     private bool wasHeld, stressed;
     private string stressResult = "", stressWords = $"Idle. Loads all {Environment.ProcessorCount} threads when started.";
-    private Color stressColour = Theme.TextDim;
+    private Func<Color> stressColour = () => Theme.TextDim;
     private StressCard card = null!;
 
     private sealed class StressCard : Canvas
@@ -68,7 +68,7 @@ internal sealed partial class MainForm
         card.Stop.Click += (_, _) => StopStress(null);
         card.Save.Click += (_, _) => SaveReport();
         card.Graph.Paint += (_, e) => PaintStress(e.Graphics, card.Graph.ClientSize);
-        if (sample) (stressColour, stressWords) = (Theme.Warn, "Running on 16 threads, 2 min 14 s. It stops by itself after 10 minutes or at 100 C.");
+        if (sample) (stressColour, stressWords) = (() => Theme.Warn, "Running on 16 threads, 2 min 14 s. It stops by itself after 10 minutes or at 100 C.");
         ShowStressButtons();
         p.Add(g, 10, right: card, rightW: 370);
         var note = p.Add(Make.Label("Storage temperatures still show without the driver: they come from SMART. Thermal zones come from the firmware (ACPI) through Windows.", dim: true), 12);
@@ -109,7 +109,7 @@ internal sealed partial class MainForm
         stressLine.Clear();
         (stressPeak, stressClock, throttles, hotThrottles, wasHeld, stressed, stressResult) = (null, null, 0, 0, false, true, "");
         stress = new();
-        (stressColour, stressWords) = (Theme.Warn, "Starting ...");
+        (stressColour, stressWords) = (() => Theme.Warn, "Starting ...");
         ShowStressButtons();
         pages["Sensors"].Update_!();
         PaintNav();
@@ -125,7 +125,7 @@ internal sealed partial class MainForm
     private bool ShowStress()
     {
         var before = card.Height;
-        (card.State.Text, card.State.ForeColor) = (stressWords, stressColour);
+        (card.State.Text, card.State.ForeColor) = (stressWords, stressColour());
         var words = ThrottleWords();
         var dim = Theme.TextDim;
         Cell Heat(double? t, string none) => t is { } v ? new Cell(Hw.Temp(v), Theme.Temp("cpu", v)) : new Cell(none, dim);
@@ -173,8 +173,8 @@ internal sealed partial class MainForm
         stress = null;
         s.Dispose();
         stressResult = $"Stress test: {s.Threads} threads for {time}. Peak CPU temperature: {(stressPeak is { } p ? Hw.Temp(p) : "Not available")}. Throttling: {ThrottleWords()}.";
-        (stressColour, stressWords) = (Theme.TextDim, $"Stopped after {time}.{(stressPeak is { } top ? $" Peak was {Hw.Temp(top)}." : "")}");
-        if (why is not null) { stressResult += " " + why; (stressColour, stressWords) = (Theme.Bad, why + " " + stressWords); }
+        (stressColour, stressWords) = (() => Theme.TextDim, $"Stopped after {time}.{(stressPeak is { } top ? $" Peak was {Hw.Temp(top)}." : "")}");
+        if (why is not null) { stressResult += " " + why; (stressColour, stressWords) = (() => Theme.Bad, why + " " + stressWords); }
         ShowStressButtons();
         ShowPage(why is null ? current : "Sensors");
         // Not from inside the timer's own turn: the box would hold up the next reading.

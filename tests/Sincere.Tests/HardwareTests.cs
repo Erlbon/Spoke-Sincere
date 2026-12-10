@@ -11,6 +11,53 @@ public class HardwareTests
     public void A_bare_version_number_is_not_a_model_name(string? version, string? name) => Assert.Equal(name, HardwareReader.Friendly(version));
 
     [Fact]
+    public void Only_the_wanted_firmware_entries_are_counted()
+    {
+        byte[] table = [17, 4, 0, 0, (byte)'A', 0, 0, 16, 5, 0, 0, 9, 0, 0, 17, 4, 0, 0, 0, 0, 127, 4, 0, 0, 0, 0];
+        Assert.Equal(2, Smbios.Count(table, 17));
+        Assert.Equal(1, Smbios.Count(table, 16));
+        Assert.Equal(0, Smbios.Count([17, 200, 0, 0], 17)); // longer than the table
+        Assert.Equal(0, Smbios.Count([17, 0, 0, 0, 0, 0], 17));
+    }
+
+    [Theory]
+    [InlineData(4, 2, "2 in use. The firmware says 4 slots but lists 2, so the total is not certain.")]
+    [InlineData(4, 4, "2 of 4 used")]
+    [InlineData(2, 0, "2 of 2 used")]
+    public void Slots_the_firmware_does_not_list_are_not_believed(int slots, int listed, string words)
+    {
+        var stick = new MemoryStick("DIMM 1", 1L << 35, "DDR4", 2133, "DIMM", null, null);
+        Assert.Contains(("Slots", words), Hw.Memory(new(1L << 36, [stick, stick], slots, 0, "DDR4", 2133, listed)));
+    }
+
+    [Theory]
+    [InlineData("Default", RodaTheme.Dark)]
+    [InlineData("Ianitor", RodaTheme.Dark)]
+    [InlineData("Fade", RodaTheme.Dark)]
+    [InlineData("Ianitor Light", RodaTheme.Light)]
+    [InlineData("Light", RodaTheme.Light)]
+    [InlineData("Glass", RodaTheme.Glass)]
+    [InlineData("Metal Light", RodaTheme.MetalLight)]
+    [InlineData("metal dark", RodaTheme.MetalDark)]
+    public void Every_saved_theme_name_has_its_theme(string saved, RodaTheme theme) =>
+        Assert.Equal(theme, RodaThemes.FromSettings($$"""{ "ThemeWhenLight": "Glass", "Theme": "{{saved}}" }"""));
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("{ \"Theme\": \"Gla", null)]
+    [InlineData("{}", RodaTheme.Dark)]
+    public void Half_written_settings_say_nothing(string json, RodaTheme? theme) => Assert.Equal(theme, RodaThemes.FromSettings(json));
+
+    [Theory]
+    [InlineData("ACR", "B276HUL", "Acer B276HUL")]
+    [InlineData("ACR", "Acer B276HUL", "Acer B276HUL")]
+    [InlineData("DEL", "DELL U2711", "Dell U2711")]
+    [InlineData("XYZ", "Wide 34", "XYZ Wide 34")]
+    [InlineData("AUO", "", "AU Optronics")]
+    [InlineData("", "", null)]
+    public void A_screen_is_named_by_maker_and_model(string maker, string model, string? name) => Assert.Equal(name, HardwareReader.ScreenName(maker, model));
+
+    [Fact]
     public void Hottest_leaves_out_limits_and_other_parts()
     {
         SensorGroup[] groups =

@@ -47,7 +47,7 @@ dotnet publish src\Sincere.App\Sincere.App.csproj -c Release -o publish
 
 ## The window's look
 
-The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
+The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. The colours follow the theme picked in Roda, and change with it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
 
 ## Where it comes from
 

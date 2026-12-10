@@ -30,6 +30,9 @@ internal sealed partial class MainForm : Form
     private readonly CancellationTokenSource stop = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 1000 };
 
+    private readonly System.Windows.Forms.Timer themeTimer = new() { Interval = 1000 };
+
+    private Panel side = null!;
     private string current = "Summary";
     private HardwareModel? model;
     private IReadOnlyList<SensorGroup> groups = [];
@@ -51,7 +54,7 @@ internal sealed partial class MainForm : Form
         using (var ico = typeof(MainForm).Assembly.GetManifestResourceStream("Sincere.ico")) Icon = new(ico!);
         MouseWheel += (_, e) => Wheel(e.Delta);
         Controls.Add(content);
-        Controls.Add(Side());
+        Controls.Add(side = Side());
         content.BringToFront();
 
         hub.Arrived += (time, readings) => Post(() =>
@@ -61,8 +64,10 @@ internal sealed partial class MainForm : Form
             groups = Hw.Groups(history.Tracks);
         });
         hub.Failed += problem => Post(() => sensorProblem = problem);
-        hub.LogStopped += problem => Post(() => LogEnded("The log stopped: " + problem, Theme.Bad));
+        hub.LogStopped += problem => Post(() => LogEnded("The log stopped: " + problem, () => Theme.Bad));
         timer.Tick += (_, _) => Tick();
+        themeTimer.Tick += (_, _) => { if (Theme.Changed()) Recolour(); };
+        themeTimer.Start();
 
         if (sample)
         {
@@ -222,6 +227,21 @@ internal sealed partial class MainForm : Form
         if (stress is not null) StressTick();
         UpdateStrips();
         if (pages.TryGetValue(current, out var p)) p.Update_?.Invoke();
+    }
+
+    /// <summary>Roda's theme changed: everything is drawn anew in its colours. What is running goes on.</summary>
+    private void Recolour()
+    {
+        SuspendLayout();
+        (BackColor, ForeColor, content.BackColor) = (Theme.Slate, Theme.Text, Theme.Slate);
+        side.Dispose();
+        Controls.Add(side = Side());
+        content.BringToFront();
+        if (model is not null) BuildPages();
+        else foreach (Control c in content.Controls) c.ForeColor = Theme.TextDim;
+        ResumeLayout(true);
+        ShowPage(current);
+        ActiveControl = null;
     }
 
     private async Task Again()
@@ -403,6 +423,7 @@ internal sealed partial class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         timer.Stop();
+        themeTimer.Stop();
         stop.Cancel();
         stress?.Dispose();
         hub.Dispose();
