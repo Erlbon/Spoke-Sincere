@@ -1,6 +1,6 @@
 # Spoke-Sincere
 
-The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's sensors, disk health, crash dumps and hardware events. It only reads; it changes nothing. Like every Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
+The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's sensors, disk health, crash dumps and hardware events. It only reads; it changes nothing. It uses the internet for one thing: the Network page asks ipinfo.io for the outside address and its place, when you open that page or refresh. Saved reports leave these out. Like every Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
 
 Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
 

@@ -27,7 +27,7 @@ internal static class Program
         if (folder is not null)
         {
             (form.ShowInTaskbar, form.StartPosition, form.Location) = (false, FormStartPosition.Manual, new(-20000, -20000));
-            form.Shown += async (_, _) => { await form.Ready; await Task.Delay(6000); Draw(form, folder); form.Close(); };
+            form.Shown += async (_, _) => { await form.Ready; form.ShowPage("Network"); await Task.Delay(6000); Draw(form, folder); form.Close(); };
         }
         Application.Run(form);
     }

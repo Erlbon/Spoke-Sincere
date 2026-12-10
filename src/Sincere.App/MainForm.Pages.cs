@@ -253,12 +253,38 @@ internal sealed partial class MainForm
         p.Buttons(Refresh_(), CopyText());
     }
 
+    private Outside? outside;
+    private bool outsideAsked;
+    private string outsideProblem = "";
+
+    /// <summary>Asked the first time the Network page is opened, and again after Refresh: never behind the user's back.</summary>
+    private async Task AskOutside()
+    {
+        (outsideAsked, outside, outsideProblem) = (true, null, "");
+        try { outside = await Outside.Ask(stop.Token); }
+        catch (HttpRequestException e) { outsideProblem = e.Message; }
+        catch (OperationCanceledException) { return; }
+        if (!IsDisposed) pages["Network"].Update_!();
+    }
+
     private void BuildNetwork()
     {
         var n = model!.Network;
         var p = NewPage("Network");
         var on = n.Count(c => c.Connected);
         p.Header("Network", $"{n.Count} adapter{Hw.S(n.Count)}, {(on > 0 ? $"{on} connected" : "none connected")}.");
+        p.Section("network", "Seen from the internet");
+        var g = p.Add(new Grid(new Col(W: 150, Key: true), new Col()), 18);
+        p.Section("network", "Adapters");
+        p.Update_ = () =>
+        {
+            if (!outsideAsked && !sample) _ = AskOutside();
+            List<Row> rows = sample ? [new("Outside IP", "203.0.113.7 (sample)"), new("Place (GeoIP)", "Oslo, Norway (sample)")]
+                : outside is { } o ? [new("Outside IP", o.Ip), new("Place (GeoIP)", new Cell(o.Place ?? "Not known", Sub: "A guess from the address: often the provider's town. With a VPN on, the VPN's.")) { H = 48 }, .. o.Provider is { } by ? new Row[] { new("Provider", by) } : []]
+                : [new("Outside IP", new Cell(outsideProblem.Length > 0 ? "Not available: " + outsideProblem : $"Asking {Outside.Service} ...", Theme.TextDim))];
+            rows[0].Icon = "network";
+            if (g.Set(rows)) p.Arrange();
+        };
         foreach (var c in n) p.Facts(Hw.Card(c), "network", 16);
         if (n.Count == 0) p.Add(Make.Label("No network adapter found.", dim: true), 16);
         p.Buttons(Refresh_(), CopyText());
