@@ -55,7 +55,7 @@ public class OutputTests
     [Fact]
     public void A_report_that_could_not_read_says_so_and_never_none()
     {
-        var text = Output.Report(Samples.Report("ERBO2") with { Unread = ["the event log", "crash dumps", "the disks"] });
+        var text = ReportText.Report(Samples.Report("ERBO2") with { Unread = ["the event log", "crash dumps", "the disks"] });
         Assert.Equal(3, text.Split("could not be read").Length - 1);
         Assert.DoesNotContain("none", text);
     }
@@ -63,7 +63,7 @@ public class OutputTests
     [Fact]
     public void Compare_puts_each_kind_of_event_side_by_side()
     {
-        var text = Output.Compare([Samples.Report("ERBO3B"), Samples.Report("ERBO2") with { Events = [Resets] }]);
+        var text = ReportText.Compare([Samples.Report("ERBO3B"), Samples.Report("ERBO2") with { Events = [Resets] }]);
         Assert.Matches(@"(?m)^  stornvme 129\s+none\s+12\s*$", text);
         Assert.Matches(@"(?m)^Disk errors\s+none\s+12\s*$", text);
         Assert.DoesNotContain("windows differ", text);
@@ -71,13 +71,13 @@ public class OutputTests
 
     [Fact]
     public void Compare_says_when_the_windows_differ() =>
-        Assert.Contains("windows differ", Output.Compare([Samples.Report("A", 24), Samples.Report("B", 168)]));
+        Assert.Contains("windows differ", ReportText.Compare([Samples.Report("A", 24), Samples.Report("B", 168)]));
 
     [Fact]
     public void Compare_knows_a_disk_that_was_moved()
     {
         DiskHealth fury = new() { Number = "0", Model = "FURY Renegade", Serial = "S1", Health = "Healthy" };
-        var text = Output.Compare([Samples.Report("ERBO2") with { Disks = [fury] }, Samples.Report("ERBO3B") with { Disks = [fury with { Number = "3" }] }]);
+        var text = ReportText.Compare([Samples.Report("ERBO2") with { Disks = [fury] }, Samples.Report("ERBO3B") with { Disks = [fury with { Number = "3" }] }]);
         Assert.Contains("FURY Renegade  (the same disk in ERBO2 and ERBO3B)", text);
     }
 
@@ -85,9 +85,24 @@ public class OutputTests
     public void Compare_leaves_a_drives_own_limits_out_of_the_hottest()
     {
         SensorReading Temperature(string name, double value) => new(name, "SSD", "Storage", name, "Temperature", value);
-        var text = Output.Compare([Samples.Report("A") with { Sensors = [Temperature("Temperature", 45), Temperature("Critical Temperature", 89)] }, Samples.Report("B")]);
+        var text = ReportText.Compare([Samples.Report("A") with { Sensors = [Temperature("Temperature", 45), Temperature("Critical Temperature", 89)] }, Samples.Report("B")]);
         Assert.Matches(@"Hottest disk\s+45\.0 C\s+-", text);
     }
+}
+
+public class DiskTextTests
+{
+    // ERBO3B, 10 Dec 2026: the Samsung tells Windows 0 degrees, and only Windows knows the Intel's 60.
+    [Fact]
+    public void A_disk_that_gives_no_temperature_is_not_zero_degrees()
+    {
+        Assert.Equal("wear 0 %", ReportText.Counters(new() { CountersRead = true, TemperatureC = 0, WearPercent = 0 }));
+        Assert.Equal("60 C", ReportText.Counters(new() { CountersRead = true, TemperatureC = 60 }));
+    }
+
+    [Fact]
+    public void The_hottest_disk_counts_windows_own_temperature() =>
+        Assert.Matches(@"Hottest disk\s+60\.0 C\s+-", ReportText.Compare([Samples.Report("A") with { Disks = [new() { Model = "X", Health = "Healthy", TemperatureC = 60 }] }, Samples.Report("B")]));
 }
 
 public class SensorLogTests

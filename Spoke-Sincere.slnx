@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Sincere.App/Sincere.App.csproj" />
     <Project Path="src/Sincere.Cli/Sincere.Cli.csproj" />
     <Project Path="src/Sincere.Engine/Sincere.Engine.csproj" />
   </Folder>

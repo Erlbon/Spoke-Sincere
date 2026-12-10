@@ -34,8 +34,8 @@ static int Help()
 
 static int Check(Options options)
 {
-    var report = HealthCheck.Run(options.Window, sensors: !options.NoSensors);
-    Console.Write(Output.Report(report));
+    var report = HealthCheck.Run(options.Window, options.NoSensors ? null : HealthCheck.ReadSensors);
+    Console.Write(ReportText.Report(report));
     if (options.JsonFile is { } path)
     {
         File.WriteAllText(path, ReportFile.ToJson(report));
@@ -52,7 +52,7 @@ static int Compare(Options options)
         try { return ReportFile.FromJson(File.ReadAllText(f)); }
         catch (JsonException e) { throw new JsonException($"{f} is not a saved check: {e.Message}"); }
     }).ToList();
-    Console.Write(Output.Compare(reports));
+    Console.Write(ReportText.Compare(reports));
     return 0;
 }
 
@@ -68,7 +68,7 @@ static int Sensors(Options options)
     var first = Pick(reader.Read());
     if (options.LogFile is not { } path)
     {
-        Console.Write(Output.Sensors(first));
+        Console.Write(ReportText.Sensors(first));
         return 0;
     }
 

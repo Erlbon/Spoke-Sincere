@@ -11,7 +11,8 @@ public static class HealthCheck
         return new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    public static CheckReport Run(TimeWindow window, bool sensors = true)
+    /// <param name="sensors">Reads the sensors (ReadSensors, or an open SensorReader's Read), or null to leave them out.</param>
+    public static CheckReport Run(TimeWindow window, Func<IReadOnlyList<SensorReading>>? sensors)
     {
         var notes = new List<string>();
         var unread = new List<string>();
@@ -43,8 +44,8 @@ public static class HealthCheck
                 ? "Some disks give no counters (temperature, wear, errors, hours)."
                 : "Disk temperature, wear, errors and hours need an administrator window.");
 
-        var readings = sensors ? Part("the sensors", ReadSensors) : [];
-        if (sensors) notes.AddRange(SensorNotes(elevated));
+        var readings = sensors is not null ? Part("the sensors", sensors) : [];
+        if (sensors is not null) notes.AddRange(SensorNotes(elevated));
 
         return new CheckReport
         {
@@ -69,10 +70,11 @@ public static class HealthCheck
     {
         if (!elevated) yield return "Most sensors need an administrator window.";
         if (SensorReader.DriverVersion() is null)
-            yield return "The PawnIO driver is not installed, so most processor and mainboard sensors are missing (see README).";
+            yield return "The PawnIO driver is not installed, so most processor and mainboard sensors are missing. It comes from pawnio.eu.";
     }
 
-    private static IReadOnlyList<SensorReading> ReadSensors()
+    /// <summary>All sensors, once. Not while another SensorReader is open: the library shares its driver between them.</summary>
+    public static IReadOnlyList<SensorReading> ReadSensors()
     {
         using var reader = new SensorReader();
         reader.Read();

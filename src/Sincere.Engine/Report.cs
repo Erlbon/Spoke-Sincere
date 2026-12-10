@@ -95,4 +95,9 @@ public sealed record DiskHealth
 }
 
 /// <summary>One sensor, now. Kind is LibreHardwareMonitor's sensor type (Temperature, Fan, Voltage, ...).</summary>
-public sealed record SensorReading(string Id, string Hardware, string HardwareKind, string Name, string Kind, double? Value);
+public sealed record SensorReading(string Id, string Hardware, string HardwareKind, string Name, string Kind, double? Value)
+{
+    /// <summary>A drive's own limit ("Warning Temperature"), not how hot it is.</summary>
+    public bool IsLimit => Name.Contains("warning", StringComparison.OrdinalIgnoreCase)
+        || Name.Contains("critical", StringComparison.OrdinalIgnoreCase) || Name.Contains("limit", StringComparison.OrdinalIgnoreCase);
+}

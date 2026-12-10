@@ -1,11 +1,10 @@
 using System.Globalization;
 using System.Text;
-using Sincere.Engine;
 
-namespace Sincere.Cli;
+namespace Sincere.Engine;
 
 /// <summary>Reports as text.</summary>
-public static class Output
+public static class ReportText
 {
     private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
@@ -62,14 +61,22 @@ public static class Output
         return b.ToString();
     }
 
-    private static string Counters(DiskHealth d)
+    /// <summary>What the disk says of itself. Many drives give only some of it; the rest is left out.</summary>
+    public static string Counters(DiskHealth d)
     {
-        string Show(long? v, string unit = "") => v is { } n ? n.ToString(Ic) + unit : "-";
-        // Drives that do not report a highest temperature give 0.
-        var max = d.TemperatureMaxC > 0 ? $" (highest {d.TemperatureMaxC} C)" : "";
-        return $"{Show(d.TemperatureC, " C")}{max}, wear {Show(d.WearPercent, " %")}, {Show(d.PowerOnHours)} hours on, "
-            + $"read errors {Show(d.ReadErrors)} ({Show(d.ReadErrorsUncorrected)} uncorrected), "
-            + $"write errors {Show(d.WriteErrors)} ({Show(d.WriteErrorsUncorrected)} uncorrected)";
+        var parts = new List<string>();
+        // 0 degrees, and a rated maximum of 0, is a drive that does not say.
+        if (d.TemperatureC > 0) parts.Add($"{d.TemperatureC} C{(d.TemperatureMaxC > 0 ? $" (rated max {d.TemperatureMaxC} C)" : "")}");
+        if (d.WearPercent is { } wear) parts.Add($"wear {wear} %");
+        if (d.PowerOnHours is { } hours) parts.Add($"{hours} hours on");
+        void Errors(string what, long? all, long? uncorrected)
+        {
+            if (all is null && uncorrected is null) return;
+            parts.Add($"{what} errors {all?.ToString(Ic) ?? "not given"}" + (uncorrected is { } u ? $" ({u} uncorrected)" : ""));
+        }
+        Errors("read", d.ReadErrors, d.ReadErrorsUncorrected);
+        Errors("write", d.WriteErrors, d.WriteErrorsUncorrected);
+        return parts.Count > 0 ? string.Join(", ", parts) : "the drive gives no details";
     }
 
     public static string Sensors(IEnumerable<SensorReading> readings)
@@ -99,7 +106,12 @@ public static class Output
     }
 
     /// <summary>Checks side by side, one column each.</summary>
-    public static string Compare(IReadOnlyList<CheckReport> reports)
+    public static string Compare(IReadOnlyList<CheckReport> reports) =>
+        Table(CompareRows(reports)) + Environment.NewLine + "DISKS" + Environment.NewLine + CompareDisks(reports)
+        + string.Concat(CompareNotes(reports).Select(n => $"{Environment.NewLine}Note: {n}{Environment.NewLine}"));
+
+    /// <summary>The comparison's rows: a name, then one cell for each check. The first row is the heading.</summary>
+    public static IReadOnlyList<string[]> CompareRows(IReadOnlyList<CheckReport> reports)
     {
         var rows = new List<string[]>();
         void Row(string name, Func<CheckReport, string> cell) => rows.Add([name, .. reports.Select(cell)]);
@@ -124,36 +136,45 @@ public static class Output
         Row("Hottest processor", r => Hottest(r, "Cpu"));
         Row("Hottest disk", r => Hottest(r, "Storage"));
         Row("Hottest mainboard", r => Hottest(r, "Motherboard", "SuperIO", "EmbeddedController"));
+        return rows;
+    }
 
-        var b = new StringBuilder(Table(rows));
+    /// <summary>Every disk with how it was in each check, oldest first. A disk that was moved between PCs stands once.</summary>
+    public static IReadOnlyList<IReadOnlyList<(CheckReport Report, DiskHealth Disk)>> SameDisks(IReadOnlyList<CheckReport> reports) =>
+        reports.SelectMany(r => r.Disks.Select(d => (Report: r, Disk: d)))
+            .GroupBy(x => x.Disk.Serial.Length > 0 ? x.Disk.Serial : $"{x.Report.Machine}|{x.Disk.Number}|{x.Disk.Model}", StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderBy(x => x.Report.TakenAt).ToList()).ToList();
 
-        b.AppendLine().AppendLine("DISKS");
-        foreach (var disk in reports.SelectMany(r => r.Disks.Select(d => (Report: r, Disk: d)))
-                     .GroupBy(x => x.Disk.Serial.Length > 0 ? x.Disk.Serial : $"{x.Report.Machine}|{x.Disk.Number}|{x.Disk.Model}", StringComparer.OrdinalIgnoreCase))
+    public static string CompareDisks(IReadOnlyList<CheckReport> reports)
+    {
+        var b = new StringBuilder();
+        foreach (var disk in SameDisks(reports))
         {
             var machines = disk.Select(x => x.Report.Machine).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            b.AppendLine(Ic, $"  {disk.First().Disk.Model}{(machines.Count > 1 ? "  (the same disk in " + string.Join(" and ", machines) + ")" : "")}");
-            foreach (var x in disk.OrderBy(x => x.Report.TakenAt))
+            b.AppendLine(Ic, $"  {disk[0].Disk.Model}{(machines.Count > 1 ? "  (the same disk in " + string.Join(" and ", machines) + ")" : "")}");
+            foreach (var x in disk)
                 b.AppendLine(Ic, $"    {x.Report.Machine,-12} {When(x.Report.TakenAt)}  {x.Disk.Health}{(x.Disk.CountersRead ? ", " + Counters(x.Disk) : "")}");
         }
-
-        if (reports.Max(r => r.Window.Hours) > reports.Min(r => r.Window.Hours) * 1.1)
-            b.AppendLine().AppendLine("Note: the windows differ in length, so the counts do not compare directly.");
-        if (reports.Any(r => r.Elevated) && reports.Any(r => !r.Elevated))
-            b.AppendLine().AppendLine("Note: not every check was run as administrator, so some show less than others.");
         return b.ToString();
+    }
+
+    public static IEnumerable<string> CompareNotes(IReadOnlyList<CheckReport> reports)
+    {
+        if (reports.Max(r => r.Window.Hours) > reports.Min(r => r.Window.Hours) * 1.1)
+            yield return "The windows differ in length, so the counts do not compare directly.";
+        if (reports.Any(r => r.Elevated) && reports.Any(r => !r.Elevated))
+            yield return "Not every check was run as administrator, so some show less than others.";
     }
 
     private static string Hottest(CheckReport r, params string[] hardware)
     {
-        var temperatures = r.Sensors.Where(s => s.Kind == "Temperature" && s.Value > 0 && hardware.Contains(s.HardwareKind)).ToList();
-        // A drive's own limits ("Warning Temperature") are not how hot it is.
-        temperatures.RemoveAll(s => s.Name.Contains("warning", StringComparison.OrdinalIgnoreCase)
-            || s.Name.Contains("critical", StringComparison.OrdinalIgnoreCase) || s.Name.Contains("limit", StringComparison.OrdinalIgnoreCase));
-        return temperatures.Count == 0 ? "-" : temperatures.Max(s => s.Value!.Value).ToString("0.0 'C'", Ic);
+        var temperatures = r.Sensors.Where(s => s.Kind == "Temperature" && s.Value > 0 && !s.IsLimit && hardware.Contains(s.HardwareKind)).ToList();
+        var values = temperatures.Select(s => s.Value!.Value);
+        if (hardware.Contains("Storage")) values = values.Concat(r.Disks.Where(d => d.TemperatureC > 0).Select(d => (double)d.TemperatureC!.Value));
+        return values.Any() ? values.Max().ToString("0.0 'C'", Ic) : "-";
     }
 
-    private static string Table(List<string[]> rows)
+    private static string Table(IReadOnlyList<string[]> rows)
     {
         var widths = Enumerable.Range(0, rows[0].Length).Select(i => rows.Max(r => r[i].Length)).ToArray();
         var b = new StringBuilder();
@@ -165,7 +186,7 @@ public static class Output
 
     private static string Span(double hours) => hours < 48 ? $"{hours.ToString("0.#", Ic)} hours" : $"{(hours / 24).ToString("0.#", Ic)} days";
 
-    private static string When(DateTime t) => t.ToString("yyyy-MM-dd HH:mm", Ic);
+    public static string When(DateTime t) => t.ToString("yyyy-MM-dd HH:mm", Ic);
 
-    private static string Size(long bytes) => bytes >= 1_000_000_000_000 ? (bytes / 1e12).ToString("0.#", Ic) + " TB" : (bytes / 1e9).ToString("0", Ic) + " GB";
+    public static string Size(long bytes) => bytes >= 1_000_000_000_000 ? (bytes / 1e12).ToString("0.#", Ic) + " TB" : (bytes / 1e9).ToString("0", Ic) + " GB";
 }

@@ -54,9 +54,13 @@ public sealed class SensorReader : IDisposable
         (driver || s.HardwareKind != nameof(HardwareType.Cpu) || s.Kind == nameof(SensorType.Load))
         && !(s.Kind == nameof(SensorType.Temperature) && s.Value == 0);
 
+    /// <summary>Some drives give only spaces for a name.</summary>
+    internal static string NameOf(string? given, string kind, string id) => string.IsNullOrWhiteSpace(given) ? $"{kind} {id}" : given.Trim();
+
     private static void Add(IHardware hardware, string parent, List<SensorReading> found)
     {
-        var name = parent.Length > 0 ? $"{parent} - {hardware.Name}" : hardware.Name;
+        var own = NameOf(hardware.Name, hardware.HardwareType.ToString(), hardware.Identifier.ToString());
+        var name = parent.Length > 0 ? $"{parent} - {own}" : own;
         // One part that fails must not cost the others, nor leave its old readings standing as new ones.
         var fresh = true;
         try { hardware.Update(); } catch (Exception e) when (e is not OutOfMemoryException) { fresh = false; }
@@ -65,7 +69,7 @@ public sealed class SensorReader : IDisposable
             .OrderBy(s => Array.IndexOf(Shown, s.SensorType)).ThenBy(s => s.Index)
             .Select(s => new SensorReading(s.Identifier.ToString(), name, hardware.HardwareType.ToString(), s.Name,
                 s.SensorType.ToString(), fresh && s.Value is { } v && float.IsFinite(v) ? Math.Round(v, 3) : null)));
-        foreach (var sub in hardware.SubHardware) Add(sub, hardware.Name, found);
+        foreach (var sub in hardware.SubHardware) Add(sub, own, found);
     }
 
     public void Dispose() => computer.Close();

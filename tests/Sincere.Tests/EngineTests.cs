@@ -188,6 +188,14 @@ public class DiskTests
 public class SensorTests
 {
     [Theory]
+    [InlineData("      ", "Storage /nvme/1")]
+    [InlineData(null, "Storage /nvme/1")]
+    [InlineData("Samsung SSD 840 EVO  ", "Samsung SSD 840 EVO")]
+    public void A_drive_without_a_name_still_gets_one(string? given, string name) =>
+        Assert.Equal(name, SensorReader.NameOf(given, "Storage", "/nvme/1"));
+
+
+    [Theory]
     [InlineData("Cpu", "Temperature", 0, false, false)]
     [InlineData("Cpu", "Voltage", 1.55, false, false)]
     [InlineData("Cpu", "Load", 12, false, true)]
@@ -197,6 +205,48 @@ public class SensorTests
     [InlineData("GpuNvidia", "Temperature", 37, false, true)]
     public void Made_up_values_are_left_out(string hardware, string kind, double value, bool driver, bool real) =>
         Assert.Equal(real, SensorReader.IsReal(new("id", "x", hardware, "x", kind, value), driver));
+}
+
+public class HistoryTests
+{
+    private static readonly DateTime Noon = new(2026, 12, 10, 12, 0, 0);
+
+    private static SensorReading Reading(string id, double? value) => new(id, "SSD", "Storage", id, "Temperature", value);
+
+    [Fact]
+    public void Keeps_the_lowest_and_highest_and_shows_a_lost_sensor_as_a_gap()
+    {
+        var history = new SensorHistory(TimeSpan.FromHours(1));
+        history.Add(Noon, [Reading("a", 40), Reading("b", 50)]);
+        history.Add(Noon.AddSeconds(2), [Reading("a", 35)]);
+        history.Add(Noon.AddSeconds(4), [Reading("a", 45), Reading("b", 52)]);
+        Assert.Equal((35, 45), (history.Tracks[0].Min, history.Tracks[0].Max));
+        Assert.Equal([50, null, 52], history.Tracks[1].Samples.Select(s => s.Value));
+        Assert.Equal(50, history.Tracks[1].Min);
+    }
+
+    [Fact]
+    public void Forgets_old_samples_but_not_the_highest()
+    {
+        var history = new SensorHistory(TimeSpan.FromMinutes(1));
+        history.Add(Noon, [Reading("a", 99)]);
+        for (var i = 1; i < 1000; i++) history.Add(Noon.AddSeconds(i), [Reading("a", 40)]);
+        Assert.InRange(history.Tracks[0].Samples.Count, 60, 200);
+        Assert.Equal(99, history.Tracks[0].Max);
+    }
+
+    [Theory]
+    [InlineData(25, 60)]
+    [InlineData(1.02, 1.05)]
+    [InlineData(40, 40)]
+    [InlineData(0, 0)]
+    [InlineData(-12, 3400)]
+    public void The_scale_holds_every_value_in_a_few_steps(double low, double high)
+    {
+        var (from, to, step) = GraphScale.Nice(low, high);
+        Assert.True(from <= low && to >= high && to > from);
+        Assert.InRange((to - from) / step, 1, 8);
+    }
 }
 
 public class ReportFileTests
