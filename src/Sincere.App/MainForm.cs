@@ -247,6 +247,7 @@ internal sealed partial class MainForm : Form
     private async Task Again()
     {
         UseWaitCursor = true;
+        outsideAsked = false;
         try { model = await Task.Run(HardwareReader.Read); }
         finally { UseWaitCursor = false; }
         BuildPages();

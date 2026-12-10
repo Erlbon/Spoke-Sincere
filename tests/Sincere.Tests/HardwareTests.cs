@@ -86,6 +86,21 @@ public class HardwareTests
     }
 
     [Fact]
+    public void The_outside_address_is_read_with_its_place()
+    {
+        Assert.Equal(new Outside("203.0.113.7", "Bergen, Vestland, Norway", "AS1 Example"),
+            Outside.Parse("""{ "ip": "203.0.113.7", "city": "Bergen", "region": "Vestland", "country": "NO", "org": "AS1 Example" }"""));
+        Assert.Equal(new Outside("203.0.113.7", "Oslo, Norway", null), Outside.Parse("""{ "ip": "203.0.113.7", "city": "Oslo", "region": "Oslo", "country": "NO" }"""));
+        Assert.Equal(new Outside("203.0.113.7", null, null), Outside.Parse("""{ "ip": "203.0.113.7", "bogon": true }"""));
+    }
+
+    [Theory]
+    [InlineData("<html>sign in to this Wi-Fi</html>")]
+    [InlineData("[]")]
+    [InlineData("{ \"ip\": \"hello\" }")]
+    public void Any_other_answer_is_not_believed(string answer) => Assert.Null(Outside.Parse(answer));
+
+    [Fact]
     public void Hottest_leaves_out_limits_and_other_parts()
     {
         SensorGroup[] groups =
