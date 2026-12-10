@@ -51,6 +51,8 @@ The **gear buttons** open the part of Windows where things are changed (display,
 
 The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. The colours follow the theme picked in Roda, and change with it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
 
+**A release:** set the version in `Directory.Build.props`, write `RELEASE-NOTES.md`, push, then push the tag `v<version>`. GitHub builds it (`pack.ps1`) and puts up the zip with its `SHA256SUMS`.
+
 ## Where it comes from
 
 Ported from Ianitor's PowerShell tools: the window (`ianitor-hardware.ps1`), sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check, the sensor graph and `compare` are new.
