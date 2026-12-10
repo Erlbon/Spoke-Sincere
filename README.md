@@ -4,7 +4,7 @@ The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's 
 
 Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
 
-- `SincereWindow.exe` is the window: Ianitor's Hardware window, with three pages more: Sensor graph, Health check and Compare.
+- `SincereWindow.exe` is the window: Ianitor's Hardware window, with four pages more: Sensor graph, Health check, Compare and About.
 - `Sincere.Engine` is a .NET 10 library.
 - `sincere.exe` is a self-contained command line. Copy either file to any 64-bit Windows 10 or 11 PC; neither needs .NET there.
 

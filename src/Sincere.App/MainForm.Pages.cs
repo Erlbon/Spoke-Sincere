@@ -25,6 +25,7 @@ internal sealed partial class MainForm
         BuildGraph();
         BuildCheck();
         BuildCompare();
+        BuildAbout();
         content.ResumeLayout();
     }
 
@@ -53,7 +54,7 @@ internal sealed partial class MainForm
     private RoundButton Refresh_() => Button("Refresh", "refresh", async () => { if (!sample) await Again(); });
 
     /// <summary>Sincere changes nothing itself: this opens the part of Windows that does.</summary>
-    private RoundButton Opens(string text, string target, string arguments = "") => Button(text, "gear", () =>
+    private RoundButton Opens(string text, string target, string arguments = "", string icon = "gear") => Button(text, icon, () =>
     {
         try { Process.Start(new ProcessStartInfo(target, arguments) { UseShellExecute = true })?.Dispose(); }
         catch (Win32Exception e) when (e.NativeErrorCode == 1223) { } // the user said no to Windows' question
