@@ -139,6 +139,14 @@ internal static class Icons
             // new in Sincere
             case "graph": L(3, 3, 3, 21); L(3, 21, 21, 21); g.DrawLines(p, [new(6, 16), new(10, 10), new(14, 13), new PointF(20, 5)]); break;
             case "pulse": g.DrawLines(p, [new(2, 12), new(7, 12), new(10, 5), new(14, 19), new(17, 12), new PointF(22, 12)]); break;
+            case "gear":
+                E(8.5f, 8.5f, 7, 7); E(5, 5, 14, 14);
+                for (var a = 0; a < 8; a++)
+                {
+                    var (x, y) = ((float)Math.Cos(a * Math.PI / 4), (float)Math.Sin(a * Math.PI / 4));
+                    L(12 + 7 * x, 12 + 7 * y, 12 + 10 * x, 12 + 10 * y);
+                }
+                break;
             case "compare": R(3, 4, 7, 16); R(14, 4, 7, 16); break;
             default: R(4, 4, 16, 16); break;
         }
