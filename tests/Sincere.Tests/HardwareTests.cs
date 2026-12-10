@@ -101,6 +101,23 @@ public class HardwareTests
     public void Any_other_answer_is_not_believed(string answer) => Assert.Null(Outside.Parse(answer));
 
     [Fact]
+    public void Feedback_names_the_parts_but_nothing_that_is_yours()
+    {
+        var m = new HardwareModel(DateTime.Now, "Title", [], "Windows 11", null, new(1L << 36, [], 0, 0, "DDR4", 2133), new("JG", "B550", null, null, null, null, "SECRET-BOARD", null, null, null, null, null, null),
+            [new("Quadro P2000", null, 0, null, null, null, 0)], [new("Display 1", 2560, 1440, true, new Sincere.Engine.Monitor("Acer", Serial: "SECRET-SCREEN"))],
+            [new(new() { Number = "0", Model = "Samsung 840", Bus = "SATA", Size = 1, Health = "Healthy", Serial = "SECRET-DISK" }, "SSD", ["C:"], false)],
+            [new("Realtek", "Ethernet", "00:11:22:33:44:55", true, 0, "192.0.2.7")], new());
+        var link = Uri.UnescapeDataString(Feedback.Link(Feedback.About(m, false, null)));
+        Assert.StartsWith(Feedback.Project + "/issues/new?body=", link);
+        Assert.Contains("Quadro P2000", link);
+        Assert.Contains("Samsung 840 SATA", link);
+        Assert.DoesNotContain("SECRET", link);
+        Assert.DoesNotContain("192.0.2", link);
+        Assert.DoesNotContain("00:11", link);
+        Assert.DoesNotContain(Environment.MachineName, link, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Hottest_leaves_out_limits_and_other_parts()
     {
         SensorGroup[] groups =

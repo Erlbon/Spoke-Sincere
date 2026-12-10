@@ -139,6 +139,8 @@ internal static class Icons
             // new in Sincere
             case "graph": L(3, 3, 3, 21); L(3, 21, 21, 21); g.DrawLines(p, [new(6, 16), new(10, 10), new(14, 13), new PointF(20, 5)]); break;
             case "pulse": g.DrawLines(p, [new(2, 12), new(7, 12), new(10, 5), new(14, 19), new(17, 12), new PointF(22, 12)]); break;
+            case "info": E(3, 3, 18, 18); L(12, 11, 12, 17); L(12, 7, 12, 7.2f); break;
+            case "send": R(3, 5, 18, 13); g.DrawLines(p, [new(3, 6), new(12, 13), new PointF(21, 6)]); break;
             case "gear":
                 E(8.5f, 8.5f, 7, 7); E(5, 5, 14, 14);
                 for (var a = 0; a < 8; a++)

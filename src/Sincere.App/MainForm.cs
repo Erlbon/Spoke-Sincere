@@ -17,7 +17,7 @@ internal sealed partial class MainForm : Form
         ("SecureBoot", "Secure Boot", "shield"), ("Graphics", "Graphics", "gpu"), ("Storage", "Storage", "storage"), ("Network", "Network", "network"),
         ("Sensors", "Sensors and stress", "temp"),
         // new in Sincere
-        ("Graph", "Sensor graph", "graph"), ("Check", "Health check", "pulse"), ("Compare", "Compare", "compare"),
+        ("Graph", "Sensor graph", "graph"), ("Check", "Health check", "pulse"), ("Compare", "Compare", "compare"), ("About", "About", "info"),
     ];
 
     private readonly bool sample;
@@ -48,7 +48,7 @@ internal sealed partial class MainForm : Form
         Text = "Sincere";
         var area = Screen.PrimaryScreen?.WorkingArea ?? new(0, 0, 1920, 1080);
         ClientSize = new(Math.Min(1060, area.Width - 16), Math.Min(720, area.Height - 40));
-        MinimumSize = new(820, 640);
+        MinimumSize = new(820, 680);
         StartPosition = FormStartPosition.CenterScreen;
         (BackColor, ForeColor, Font) = (Theme.Slate, Theme.Text, Theme.Ui);
         using (var ico = typeof(MainForm).Assembly.GetManifestResourceStream("Sincere.ico")) Icon = new(ico!);
