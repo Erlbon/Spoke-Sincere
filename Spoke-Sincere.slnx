@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sincere.Cli/Sincere.Cli.csproj" />
+    <Project Path="src/Sincere.Engine/Sincere.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sincere.Tests/Sincere.Tests.csproj" />
+  </Folder>
+</Solution>

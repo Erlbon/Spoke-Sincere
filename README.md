@@ -1,0 +1,48 @@
+# Spoke-Sincere
+
+The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's sensors, disk health, crash dumps and hardware events. It only reads; it changes nothing. Like every Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
+
+Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
+
+- `Sincere.Engine` is a .NET 10 library.
+- `sincere.exe` is a self-contained command line. Copy that one file to any 64-bit Windows 10 or 11 PC; it needs no .NET there.
+
+## Use
+
+```powershell
+sincere check --days 7 --json erbo2.json         # in an administrator window
+sincere compare erbo3b.json erbo2.json           # two PCs, or one PC before and after
+sincere sensors --log stress.csv --every 1       # during a stress test; Ctrl+C stops
+```
+
+`sincere help` lists every option. Exit codes: 0 nothing found, 1 something to look at, 2 wrong command, 10 something could not be read.
+
+What `check` looks for, matched on source, id and level together:
+
+| Group | Events in the System log |
+|---|---|
+| Unexpected shutdowns | EventLog 6008, Kernel-Power 41 (with its stop code, or "no stop code") |
+| Blue screens | WER-SystemErrorReporting 1001; dumps in `C:\Windows\Minidump` and `MEMORY.DMP` |
+| Hardware errors | WHEA-Logger, warnings and errors |
+| Disk errors | disk 7, 11, 51, 153, 154, 157; stornvme, storahci and other storage drivers 11, 129 |
+| File system errors | Ntfs 50, 55, 98, 134, 136, 137, 140, warnings and errors |
+
+**Administrator window.** Without one you still get events and each disk's model and health, but not disk temperature, wear, errors and hours, nor most sensors. The report says so.
+
+**Processor and mainboard sensors** also need the [PawnIO](https://pawnio.eu) driver. Sincere never installs it. Without it, LibreHardwareMonitor gives made-up processor values (0 degrees, 1.55 volts); Sincere leaves those out.
+
+**The stress log** is forced onto the disk line by line, so it survives a crash of the PC under test. Put it on a drive you trust, not the one under test. It never overwrites an older log.
+
+A saved check holds the PC's name and its disks' serial numbers (that is how `compare` recognises a disk moved from one PC to another).
+
+## Build
+
+```powershell
+dotnet build Spoke-Sincere.slnx -c Release
+dotnet test Spoke-Sincere.slnx -c Release
+dotnet publish src\Sincere.Cli\Sincere.Cli.csproj -c Release -o publish
+```
+
+## Where it comes from
+
+Ported from Ianitor's PowerShell tools: sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check and `compare` are new.
