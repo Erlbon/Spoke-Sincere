@@ -185,7 +185,7 @@ internal sealed partial class MainForm
         var disks = p.Add(new Grid(new Col(W: 270, Key: true), new Col()), 18);
         var save = Button("Save check...", "save", () => Save("Saved check (*.json)|*.json", $"{report!.Machine.ToLowerInvariant()}-{report.TakenAt:yyyy-MM-dd-HHmm}.json", () => ReportFile.ToJson(report), "Check"));
         var copy = Button("Copy as text", "copy", () => Copy(() => ReportText.Report(report!)));
-        p.Buttons(Button("Check again", "refresh", async () => await RunCheck()), save, copy);
+        p.Buttons(Button("Check again", "refresh", async () => await RunCheck()), save, copy, Opens("Reliability history", "perfmon.exe", "/rel"));
 
         CheckReport? shown = null;
         p.Update_ = () =>

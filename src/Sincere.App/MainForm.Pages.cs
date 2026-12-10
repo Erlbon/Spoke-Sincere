@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using Sincere.Engine;
 
 namespace Sincere.App;
@@ -50,6 +52,14 @@ internal sealed partial class MainForm
 
     private RoundButton Refresh_() => Button("Refresh", "refresh", async () => { if (!sample) await Again(); });
 
+    /// <summary>Sincere changes nothing itself: this opens the part of Windows that does.</summary>
+    private RoundButton Opens(string text, string target, string arguments = "") => Button(text, "gear", () =>
+    {
+        try { Process.Start(new ProcessStartInfo(target, arguments) { UseShellExecute = true })?.Dispose(); }
+        catch (Win32Exception e) when (e.NativeErrorCode == 1223) { } // the user said no to Windows' question
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { pages[current].Say($"{text} could not be opened on this Windows.", Theme.Warn); }
+    });
+
     private RoundButton CopyText() => Button("Copy as text", "copy", () => Copy(ReportWords));
 
     private void BuildSummary()
@@ -59,7 +69,7 @@ internal sealed partial class MainForm
         p.Header("This computer", $"{m.Title} - read {m.ReadAt:HH:mm}");
         p.Add(NewStrip(), 14);
         var g = p.Add(new Grid(new Col(W: 172, Key: true), new Col(), new Col(W: 330)), 14);
-        p.Buttons(Refresh_(), Button("Save report...", "save", SaveReport), CopyText());
+        p.Buttons(Refresh_(), Opens("Windows settings", "ms-settings:about"), Button("Save report...", "save", SaveReport), CopyText());
         p.Add(Make.Credit("Sensors: LibreHardwareMonitorLib 0.9.6 (MPL-2.0) and PawnIO (GPL-2.0). Summary: WMI, SMBIOS, Storage API."), 16);
         p.Update_ = () =>
         {
@@ -98,7 +108,7 @@ internal sealed partial class MainForm
         p.Add(left, 18, right: live);
         p.Section("cpu", "Per core");
         var cores = p.Add(new Grid(new Col("Core", 130), new Col("Clock", 110, Mono: true), new Col("Temp", 80, Right: true, Mono: true), new Col("", 24), new Col("Load")), 14);
-        p.Buttons(Refresh_(), Button("Start CPU stress test", "flame", () => { ShowPage("Sensors"); StartStress(); }, amber: true), CopyText());
+        p.Buttons(Refresh_(), Opens("Power settings", "ms-settings:powersleep"), Button("Start CPU stress test", "flame", () => { ShowPage("Sensors"); StartStress(); }, amber: true), CopyText());
         p.Update_ = () =>
         {
             var none = new Cell(Driver().Ready ? "-" : "Needs the sensor driver", Theme.TextDim);
@@ -162,7 +172,7 @@ internal sealed partial class MainForm
         g.Set(m.Sticks.Count == 0 ? [new("The memory sticks are not listed by this machine (SMBIOS gives no memory devices).") { Note = true }]
             : m.Sticks.Select(s => new Row(s.Slot ?? "-", Hw.Bytes(s.Bytes, true), (s.Type ?? "-") + (s.Speed > 0 ? "-" + s.Speed : ""), Hw.Join(", ", s.Maker, s.Part, s.Form))).ToList());
         LiveSensors(p, "memory");
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Windows memory test", "mdsched.exe"), CopyText());
     }
 
     private void BuildBoard()
@@ -172,7 +182,7 @@ internal sealed partial class MainForm
         p.Header(b.Title ?? "Motherboard", Hw.Join(", ", b.Firmware, b.SecureBoot is { } on ? on ? "Secure Boot on" : "Secure Boot off" : null) ?? "");
         p.Facts(Hw.Board(b), "board", 18);
         LiveSensors(p, "board");
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Device Manager", "devmgmt.msc"), CopyText());
     }
 
     private void BuildSecureBoot()
@@ -213,7 +223,7 @@ internal sealed partial class MainForm
                 .. s.MinimumVersions > 0 ? new (string, string, Color?, string?)[] { ("Minimum boot manager versions (SVN)", $"{s.MinimumVersions} entr{(s.MinimumVersions == 1 ? "y" : "ies")}", null, "older Windows boot managers below these are refused") } : [],
             ]);
         }
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Device security", "windowsdefender://devicesecurity"), CopyText());
     }
 
     private void BuildGraphics()
@@ -235,7 +245,7 @@ internal sealed partial class MainForm
                 }).ToList());
         }
         LiveSensors(p, "gpu");
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Display settings", "ms-settings:display"), CopyText());
     }
 
     private static Color HealthColour(string health) => health switch { "Healthy" or "" => Theme.Good, "Warning" => Theme.Warn, _ => Theme.Bad };
@@ -250,7 +260,7 @@ internal sealed partial class MainForm
             p.Facts(Hw.Disk(d), "storage", 16, f => f.Name switch { "Health" => HealthColour(d.Disk.Health), "Temperature" => Theme.Temp("storage", d.Disk.TemperatureC), _ => null });
         if (m.Storage.Count == 0) p.Add(Make.Label("No disks found.", dim: true), 16);
         LiveSensors(p, "storage");
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Disk settings", "ms-settings:disksandvolumes"), CopyText());
     }
 
     private Outside? outside;
@@ -287,6 +297,6 @@ internal sealed partial class MainForm
         };
         foreach (var c in n) p.Facts(Hw.Card(c), "network", 16);
         if (n.Count == 0) p.Add(Make.Label("No network adapter found.", dim: true), 16);
-        p.Buttons(Refresh_(), CopyText());
+        p.Buttons(Refresh_(), Opens("Network settings", "ms-settings:network-status"), CopyText());
     }
 }
