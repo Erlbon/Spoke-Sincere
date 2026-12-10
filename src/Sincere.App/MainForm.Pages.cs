@@ -66,9 +66,9 @@ internal sealed partial class MainForm
             if (g.Set(Hw.Summary(m).Select(r =>
             {
                 var lines = bars.GetValueOrDefault(r.Key)?.Select(b => new BarLine(b.Label, b.Percent, b.Text, BarColour(b))).ToList();
-                return new Row(r.Label, new Cell(r.Main, Sub: r.Sub), lines is null ? null : new Cell(null, Bars: lines))
+                return new Row(r.Label, new Cell(r.Main, Sub: r.Sub.Length > 0 ? r.Sub : null, Wrap: r.Main.Contains('\n')), lines is null ? null : new Cell(null, Bars: lines))
                 {
-                    Icon = r.Key, H = Math.Max(r.Sub.Length > 0 ? 48 : 32, 10 + 18 * (lines?.Count ?? 0)),
+                    Icon = r.Key, H = Math.Max(r.Sub.Length > 0 ? 48 : 32, 10 + 18 * (lines?.Count ?? 0)), Base = Math.Max(r.Sub.Length > 0 ? 48 : 32, 10 + 18 * (lines?.Count ?? 0)),
                     Nav = r.Key switch { "cpu" => "Processor", "memory" => "Memory", "board" => "Motherboard", "gpu" => "Graphics", "network" => "Network", _ => "Storage" },
                 };
             }).ToList())) p.Arrange();
@@ -225,7 +225,13 @@ internal sealed partial class MainForm
         if (displays.Count > 0)
         {
             p.Section("windows", "Displays");
-            p.Add(new Grid(new Col("Display", 190), new Col("Resolution")), 18).Set(displays.Select(d => new Row(d.Name + (d.Primary ? " (main)" : ""), $"{d.W} x {d.H}")).ToList());
+            var named = displays.Any(d => d.Screen is not null);
+            p.Add(named ? new Grid(new Col("Display", 190), new Col("Maker and model"), new Col("Resolution")) : new Grid(new Col("Display", 190), new Col("Resolution")), 18)
+                .Set(displays.Select(d =>
+                {
+                    Cell name = d.Name + (d.Primary ? " (main)" : ""), size = $"{d.W} x {d.H}";
+                    return named ? new Row(name, d.Screen ?? "-", size) : new Row(name, size);
+                }).ToList());
         }
         LiveSensors(p, "gpu");
         p.Buttons(Refresh_(), CopyText());

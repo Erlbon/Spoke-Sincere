@@ -9,12 +9,15 @@ internal sealed partial class MainForm
 {
     // ---- sensor graph ----
 
-    // Checked for colour-blind readers on a dark ground, in a fixed order.
-    private static readonly Color[] Colours = [.. new[] { "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263" }.Select(ColorTranslator.FromHtml)];
+    // Checked for colour-blind readers, on dark and on light ground; a sensor keeps its place in the order.
+    private static readonly Color[] OnDark = [.. new[] { "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263" }.Select(ColorTranslator.FromHtml)];
+    private static readonly Color[] OnLight = [.. new[] { "#1f6fcb", "#c4510f", "#007f68", "#946300", "#c4357a", "#107a1c", "#6a4ce2", "#b8323a" }.Select(ColorTranslator.FromHtml)];
 
-    private readonly Dictionary<string, Color> drawn = [];
+    private static Color[] Colours => Theme.IsLight ? OnLight : OnDark;
+
+    private readonly Dictionary<string, int> drawn = [];
     private string graphKind = "Temperature", logFile = "", logWords = "";
-    private Color logColour = Theme.TextDim;
+    private Func<Color> logColour = () => Theme.TextDim;
     private int graphMinutes = 15;
     private Point? mouse;
 
@@ -34,7 +37,7 @@ internal sealed partial class MainForm
         graph.MouseLeave += (_, _) => { mouse = null; graph.Invalidate(); };
         var g = p.Add(new Grid(new Col("", 34), new Col("Part"), new Col("Sensor"), new Col("Now", 100, Right: true, Mono: true), new Col("Min", 100, Right: true, Mono: true), new Col("Max", 100, Right: true, Mono: true)), 14);
         var start = Button("Start log...", "save", StartLog, amber: true);
-        var end = Button("Stop log", "", () => { hub.StopLog(); LogEnded("Log saved: " + logFile, Theme.Good); });
+        var end = Button("Stop log", "", () => { hub.StopLog(); LogEnded("Log saved: " + logFile, () => Theme.Good); });
         p.Buttons(start, end);
 
         void ShowKind(string kind)
@@ -47,7 +50,7 @@ internal sealed partial class MainForm
         void Toggle(SensorTrack t)
         {
             if (drawn.Remove(t.Latest.Id)) return;
-            if (Colours.Except(drawn.Values).Select(c => (Color?)c).FirstOrDefault() is { } free) drawn[t.Latest.Id] = free;
+            if (Enumerable.Range(0, Colours.Length).Except(drawn.Values).Select(c => (int?)c).FirstOrDefault() is { } free) drawn[t.Latest.Id] = free;
         }
         var chosen = drawn.Count > 0;
         p.Update_ = () =>
@@ -55,13 +58,13 @@ internal sealed partial class MainForm
             if (!chosen && OfKind().Any()) { chosen = true; ShowKind(graphKind); return; }
             foreach (var (key, b) in kinds) (b.Visible, b.Amber) = (key == graphKind || history.Tracks.Any(t => t.Latest.Kind == key), key == graphKind);
             foreach (var (key, b) in times) b.Amber = key == graphMinutes;
-            var rows = OfKind().Select(t => new Row(drawn.TryGetValue(t.Latest.Id, out var c) ? new Cell("■", c) : new Cell("□", Theme.TextFaint), t.Latest.Hardware, t.Latest.Name,
+            var rows = OfKind().Select(t => new Row(drawn.TryGetValue(t.Latest.Id, out var c) ? new Cell("■", Colours[c]) : new Cell("□", Theme.TextFaint), t.Latest.Hardware, t.Latest.Name,
                 Hw.SensorValue(graphKind, t.Latest.Value), new Cell(Hw.SensorValue(graphKind, t.Min), Theme.TextDim), new Cell(Hw.SensorValue(graphKind, t.Max), Theme.TextDim))
                 { Click = () => { Toggle(t); p.Update_!(); } }).ToList();
             if (rows.Count == 0) rows.Add(new(answered ? "No sensor of this kind can be read here." : "Starting the sensors ...") { Note = true });
             var logging = hub.IsLogging;
             (start.Enabled, start.Amber, end.Enabled, end.Amber) = (!logging, !logging, logging, logging);
-            if (p.Status!.Text != logWords) p.Say(logWords, logColour);
+            if (p.Status!.Text != logWords) p.Say(logWords, logColour());
             graph.Invalidate();
             g.Set(rows);
             p.Arrange();
@@ -83,12 +86,12 @@ internal sealed partial class MainForm
         {
             logFile = ask.FileName;
             await Task.Run(() => hub.StartLog(logFile));
-            LogEnded("Logging all sensors to " + logFile, Theme.Warn);
+            LogEnded("Logging all sensors to " + logFile, () => Theme.Warn);
         }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { LogEnded("The log did not start: " + x.Message, Theme.Bad); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { LogEnded("The log did not start: " + x.Message, () => Theme.Bad); }
     }
 
-    private void LogEnded(string words, Color colour)
+    private void LogEnded(string words, Func<Color> colour)
     {
         (logWords, logColour) = (words, colour);
         PaintNav();
@@ -128,7 +131,7 @@ internal sealed partial class MainForm
 
         foreach (var t in lines)
         {
-            using var pen = new Pen(drawn[t.Latest.Id], 2) { LineJoin = LineJoin.Round };
+            using var pen = new Pen(Colours[drawn[t.Latest.Id]], 2) { LineJoin = LineJoin.Round };
             var run = new List<PointF>();
             void Flush() { if (run.Count > 1) g.DrawLines(pen, run.ToArray()); run.Clear(); }
             foreach (var (time, value) in t.Samples.Where(s => s.Time >= start))
@@ -144,7 +147,7 @@ internal sealed partial class MainForm
         var near = lines.SelectMany(t => t.Samples).MinBy(s => (s.Time - wanted).Duration()).Time;
         if (near < start) return;
         g.DrawLine(edge, X(near), plot.Top, X(near), plot.Bottom);
-        var rows = lines.Select(t => (Colour: drawn[t.Latest.Id], Value: t.Samples.FirstOrDefault(s => s.Time == near).Value, t.Latest)).OrderByDescending(r => r.Value ?? double.MinValue)
+        var rows = lines.Select(t => (Colour: Colours[drawn[t.Latest.Id]], Value: t.Samples.FirstOrDefault(s => s.Time == near).Value, t.Latest)).OrderByDescending(r => r.Value ?? double.MinValue)
             .Select(r => (r.Colour, Text: $"{Hw.SensorValue(graphKind, r.Value)}   {r.Latest.Hardware}: {r.Latest.Name}")).ToList();
         var bw = Math.Min(360, rows.Max(r => TextRenderer.MeasureText(r.Text, Theme.Small).Width) + 40);
         var box = new Rectangle((int)X(near) + 12 + bw > w ? Math.Max(2, (int)X(near) - 12 - bw) : (int)X(near) + 12, 8, bw, 14 + 18 * (rows.Count + 1));

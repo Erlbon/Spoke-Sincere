@@ -18,8 +18,11 @@ public sealed record Processor(string Name, string? Maker, int Sockets, int Core
 
 public sealed record MemoryStick(string? Slot, double Bytes, string? Type, int Speed, string? Form, string? Maker, string? Part);
 
-public sealed record MemoryInfo(double TotalBytes, IReadOnlyList<MemoryStick> Sticks, int Slots, double MaxBytes, string Type, int Speed)
+public sealed record MemoryInfo(double TotalBytes, IReadOnlyList<MemoryStick> Sticks, int Slots, double MaxBytes, string Type, int Speed, int Listed = 0)
 {
+    /// <summary>Cheap firmware copies the number of slots from another board: believe it only if it lists that many.</summary>
+    public bool SlotsSure => Slots > 0 && (Listed == 0 || Listed == Slots);
+
     public bool Soldered => Type.StartsWith("LP", StringComparison.Ordinal);
 }
 
@@ -31,7 +34,7 @@ public sealed record Board(string? Maker, string? Model, string? Friendly, strin
 
 public sealed record GraphicsCard(string? Name, string? Maker, double VramBytes, string? Driver, string? DriverDate, string? Mode, int Hz);
 
-public sealed record Display(string Name, int W, int H, bool Primary);
+public sealed record Display(string Name, int W, int H, bool Primary, string? Screen = null);
 
 public sealed record StorageDisk(DiskHealth Disk, string Kind, IReadOnlyList<string> Letters, bool IsStick);
 
@@ -173,12 +176,16 @@ public static partial class HardwareReader
             MemoryType((int)Number(m, "SMBIOSMemoryType"), (int)Number(m, "MemoryType")),
             (int)(Number(m, "ConfiguredClockSpeed") is > 0 and var s ? s : Number(m, "Speed")),
             (int)Number(m, "FormFactor") switch { 8 => "DIMM", 12 => "SO-DIMM", _ => null }, Text(m, "Manufacturer"), Text(m, "PartNumber"))).ToList();
+        // Two sticks by one name ("DIMM 1" in each channel) need the bank's name too.
+        var banks = Wmi("BankLabel FROM Win32_PhysicalMemory").Select(m => Text(m, "BankLabel")).ToList();
+        if (banks.Count == sticks.Count && sticks.Select(s => s.Slot).Distinct().Count() < sticks.Count)
+            sticks = [.. sticks.Select((s, i) => s with { Slot = Hw.Join(", ", banks[i], s.Slot) })];
         var arrays = Wmi("* FROM Win32_PhysicalMemoryArray").Where(a => Number(a, "Use") is 0 or 3).ToList();
         var total = sticks.Sum(s => s.Bytes);
         if (total <= 0) total = Number(Wmi("TotalPhysicalMemory FROM Win32_ComputerSystem").FirstOrDefault(), "TotalPhysicalMemory");
         return new(total, sticks, (int)arrays.Sum(a => Number(a, "MemoryDevices")),
             arrays.Sum(a => (Number(a, "MaxCapacityEx") is > 0 and var x ? x : Number(a, "MaxCapacity")) * 1024),
-            string.Join("/", sticks.Select(s => s.Type).OfType<string>().Distinct()), sticks.Where(s => s.Speed > 0).Select(s => s.Speed).DefaultIfEmpty().Min());
+            string.Join("/", sticks.Select(s => s.Type).OfType<string>().Distinct()), sticks.Where(s => s.Speed > 0).Select(s => s.Speed).DefaultIfEmpty().Min(), Smbios.MemorySlots());
     }
 
     private static Board ReadBoard()
@@ -267,15 +274,47 @@ public static partial class HardwareReader
 
     private static List<Display> Displays()
     {
+        // What each screen says of itself: \\?\DISPLAY#ACR049E#5&1a2b#{...} here is DISPLAY\ACR049E\5&1a2b_0 there.
+        var screens = Wmi("* FROM WmiMonitorID", @"root\wmi");
+        string? Screen(string id)
+        {
+            var key = string.Join('\\', id.TrimStart('\\', '?', '.').Split('#').Take(3)) + "_";
+            return screens.FirstOrDefault(s => Convert.ToString(s.GetValueOrDefault("InstanceName"), Ic) is { } n && n.StartsWith(key, StringComparison.OrdinalIgnoreCase)) is { } s
+                ? ScreenName(Letters(s, "ManufacturerName"), Letters(s, "UserFriendlyName")) : null;
+        }
+        static string Letters(Dictionary<string, object?> row, string name) =>
+            row.GetValueOrDefault(name) is ushort[] a ? new string([.. a.TakeWhile(c => c != 0).Select(c => (char)c)]).Trim() : "";
+
         var list = new List<Display>();
         var device = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
         for (var i = 0; EnumDisplayDevices(null, i, ref device, 0); i++)
         {
             var mode = new DevMode { Size = (short)Marshal.SizeOf<DevMode>() };
             if ((device.Flags & 1) != 0 && EnumDisplaySettings(device.Name, -1, ref mode))
-                list.Add(new($"Display {list.Count + 1}", mode.Width, mode.Height, (device.Flags & 4) != 0));
+            {
+                var screen = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
+                var named = EnumDisplayDevices(device.Name, 0, ref screen, 1);
+                list.Add(new($"Display {list.Count + 1}", mode.Width, mode.Height, (device.Flags & 4) != 0, named ? Screen(screen.Id) : null));
+            }
         }
         return list;
+    }
+
+    // The three letters each maker has in its screens.
+    private static readonly Dictionary<string, string> makers = new()
+    {
+        ["ACR"] = "Acer", ["ACI"] = "ASUS", ["AUS"] = "ASUS", ["AOC"] = "AOC", ["APP"] = "Apple", ["AUO"] = "AU Optronics", ["BNQ"] = "BenQ", ["BOE"] = "BOE", ["CMN"] = "Innolux", ["DEL"] = "Dell",
+        ["EIZ"] = "EIZO", ["ENC"] = "EIZO", ["FUS"] = "Fujitsu", ["GBT"] = "Gigabyte", ["GSM"] = "LG", ["HPN"] = "HP", ["HWP"] = "HP", ["HSD"] = "HannStar", ["IVM"] = "iiyama", ["LEN"] = "Lenovo",
+        ["LGD"] = "LG Display", ["MED"] = "Medion", ["MSI"] = "MSI", ["NEC"] = "NEC", ["PHL"] = "Philips", ["SAM"] = "Samsung", ["SDC"] = "Samsung Display", ["SHP"] = "Sharp", ["SNY"] = "Sony",
+        ["VSC"] = "ViewSonic",
+    };
+
+    /// <summary>Maker and model. Some screens put the maker in the model's name, some do not.</summary>
+    internal static string? ScreenName(string maker, string model)
+    {
+        var known = makers.GetValueOrDefault(maker.ToUpperInvariant(), maker);
+        if (known.Length > 0 && (model + " ").StartsWith(known + " ", StringComparison.OrdinalIgnoreCase)) model = model[known.Length..].Trim();
+        return Hw.Join(" ", known, model);
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
