@@ -34,7 +34,7 @@ public sealed record Board(string? Maker, string? Model, string? Friendly, strin
 
 public sealed record GraphicsCard(string? Name, string? Maker, double VramBytes, string? Driver, string? DriverDate, string? Mode, int Hz);
 
-public sealed record Display(string Name, int W, int H, bool Primary, string? Screen = null);
+public sealed record Display(string Name, int W, int H, bool Primary, Monitor? Screen = null, int Hz = 0);
 
 public sealed record StorageDisk(DiskHealth Disk, string Kind, IReadOnlyList<string> Letters, bool IsStick);
 
@@ -276,11 +276,25 @@ public static partial class HardwareReader
     {
         // What each screen says of itself: \\?\DISPLAY#ACR049E#5&1a2b#{...} here is DISPLAY\ACR049E\5&1a2b_0 there.
         var screens = Wmi("* FROM WmiMonitorID", @"root\wmi");
-        string? Screen(string id)
+        var links = Wmi("* FROM WmiMonitorConnectionParams", @"root\wmi");
+        var sizes = Wmi("* FROM WmiMonitorBasicDisplayParams", @"root\wmi");
+        static string Instance(Dictionary<string, object?> row) => Convert.ToString(row.GetValueOrDefault("InstanceName"), Ic) ?? "";
+        Monitor? Screen(string id)
         {
-            var key = string.Join('\\', id.TrimStart('\\', '?', '.').Split('#').Take(3)) + "_";
-            return screens.FirstOrDefault(s => Convert.ToString(s.GetValueOrDefault("InstanceName"), Ic) is { } n && n.StartsWith(key, StringComparison.OrdinalIgnoreCase)) is { } s
-                ? ScreenName(Letters(s, "ManufacturerName"), Letters(s, "UserFriendlyName")) : null;
+            var key = string.Join('\\', id.TrimStart('\\', '?', '.').Split('#').Take(3));
+            Dictionary<string, object?>? Mine(List<Dictionary<string, object?>> rows) => rows.FirstOrDefault(r => Instance(r).StartsWith(key + "_", StringComparison.OrdinalIgnoreCase));
+            if (Mine(screens) is not { } s) return null;
+            var size = Mine(sizes);
+            var (wide, high) = (Number(size, "MaxHorizontalImageSize"), Number(size, "MaxVerticalImageSize"));
+            var (bits, w, h) = Monitor.FromEdid(Edid(key));
+            return new(ScreenName(Letters(s, "ManufacturerName"), Letters(s, "UserFriendlyName")), Mine(links) is { } link ? Monitor.ConnectionName((uint)(long)Number(link, "VideoOutputTechnology")) : null,
+                wide > 0 && high > 0 ? (int)Math.Round(Math.Sqrt(wide * wide + high * high) / 2.54) : 0, Monitor.MadeIn((int)Number(s, "WeekOfManufacture"), (int)Number(s, "YearOfManufacture")),
+                Clean(Letters(s, "SerialNumberID").TrimStart('0')), bits, w, h);
+        }
+        static byte[]? Edid(string key)
+        {
+            try { return Registry.GetValue($@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Enum\{key}\Device Parameters", "EDID", null) as byte[]; }
+            catch (Exception e) when (e is System.Security.SecurityException or IOException or UnauthorizedAccessException) { return null; }
         }
         static string Letters(Dictionary<string, object?> row, string name) =>
             row.GetValueOrDefault(name) is ushort[] a ? new string([.. a.TakeWhile(c => c != 0).Select(c => (char)c)]).Trim() : "";
@@ -294,7 +308,7 @@ public static partial class HardwareReader
             {
                 var screen = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
                 var named = EnumDisplayDevices(device.Name, 0, ref screen, 1);
-                list.Add(new($"Display {list.Count + 1}", mode.Width, mode.Height, (device.Flags & 4) != 0, named ? Screen(screen.Id) : null));
+                list.Add(new($"Display {list.Count + 1}", mode.Width, mode.Height, (device.Flags & 4) != 0, named ? Screen(screen.Id) : null, mode.Hz > 1 ? mode.Hz : 0));
             }
         }
         return list;
@@ -334,6 +348,7 @@ public static partial class HardwareReader
         [FieldOffset(68)] public short Size;
         [FieldOffset(172)] public int Width;
         [FieldOffset(176)] public int Height;
+        [FieldOffset(184)] public int Hz;
     }
 
     [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", CharSet = CharSet.Unicode)]

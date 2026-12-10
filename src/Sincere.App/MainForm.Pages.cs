@@ -226,11 +226,12 @@ internal sealed partial class MainForm
         {
             p.Section("windows", "Displays");
             var named = displays.Any(d => d.Screen is not null);
-            p.Add(named ? new Grid(new Col("Display", 190), new Col("Maker and model"), new Col("Resolution")) : new Grid(new Col("Display", 190), new Col("Resolution")), 18)
+            p.Add(named ? new Grid(new Col("Display", 130), new Col("Maker and model"), new Col("Connection", 120), new Col("Picture", 230)) : new Grid(new Col("Display", 190), new Col("Resolution")), 18)
                 .Set(displays.Select(d =>
                 {
-                    Cell name = d.Name + (d.Primary ? " (main)" : ""), size = $"{d.W} x {d.H}";
-                    return named ? new Row(name, d.Screen ?? "-", size) : new Row(name, size);
+                    Cell name = d.Name + (d.Primary ? " (main)" : "");
+                    return named ? new Row(name, new Cell(d.Screen?.Name ?? "-", Sub: d.Screen?.About), d.Screen?.Connection ?? "-", new Cell(Hw.Mode(d), Sub: d.Screen?.Picture(d.W, d.H))) { H = 48 }
+                        : new Row(name, Hw.Mode(d));
                 }).ToList());
         }
         LiveSensors(p, "gpu");

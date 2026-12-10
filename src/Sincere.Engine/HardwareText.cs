@@ -101,6 +101,8 @@ public static class Hw
 
     // ---- the summary ----
 
+    public static string Mode(Display d) => $"{d.W} x {d.H}" + (d.Hz > 0 ? $", {d.Hz} Hz" : "");
+
     /// <summary>One row for each part. Several disks are one line each.</summary>
     public static IReadOnlyList<(string Key, string Label, string Main, string Sub)> Summary(HardwareModel m)
     {
@@ -126,8 +128,8 @@ public static class Hw
                 Join(", ", b.Firmware, secure is not null ? "Secure Boot: " + secure : b.SecureBoot is { } on ? on ? "Secure Boot on" : "Secure Boot off" : null)) ?? ""));
 
         rows.Add(("gpu", "Graphics", Join(", ", [.. m.Cards.Select(g => g.Name)]) ?? "Not available",
-            m.Displays.Count > 0 && m.Displays.All(d => d.Screen is not null)
-                ? string.Join(", ", m.Displays.GroupBy(d => d.Screen).Select(g => (g.Count() > 1 ? $"{g.Count()} x " : "") + g.Key))
+            m.Displays.Count > 0 && m.Displays.All(d => d.Screen?.Name is not null)
+                ? string.Join(", ", m.Displays.GroupBy(d => d.Screen!.Name).Select(g => (g.Count() > 1 ? $"{g.Count()} x " : "") + g.Key))
             : m.Displays.Count > 0 ? $"{m.Displays.Count} display{S(m.Displays.Count)}: {string.Join(", ", m.Displays.Select(d => $"{d.W} x {d.H}"))}" : ""));
 
         var outer = m.Storage.Where(d => d.IsStick || d.Disk.Bus == "USB").ToList();
@@ -261,7 +263,7 @@ public static class Hw
         }
         Head("GRAPHICS");
         foreach (var g in m.Cards) Rows(Card(g));
-        foreach (var d in m.Displays) b.AppendLine($"  {d.Name}: {Join(", ", d.Screen, $"{d.W} x {d.H}")}{(d.Primary ? " (main)" : "")}");
+        foreach (var d in m.Displays) b.AppendLine($"  {d.Name}: {Join(", ", d.Screen?.Name, d.Screen?.Connection, Mode(d), d.Screen?.Picture(d.W, d.H), d.Screen?.About)}{(d.Primary ? " (main)" : "")}");
         Head("STORAGE");
         foreach (var d in m.Storage) { Rows(Disk(d)); b.AppendLine(); }
         b.AppendLine("NETWORK");
