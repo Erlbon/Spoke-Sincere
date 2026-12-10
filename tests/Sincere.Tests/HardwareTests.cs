@@ -57,6 +57,34 @@ public class HardwareTests
     [InlineData("", "", null)]
     public void A_screen_is_named_by_maker_and_model(string maker, string model, string? name) => Assert.Equal(name, HardwareReader.ScreenName(maker, model));
 
+    [Theory]
+    [InlineData(15, 2022, "Apr 2022")]
+    [InlineData(0, 2022, "2022")]
+    [InlineData(255, 2022, "2022")]
+    [InlineData(53, 2021, "Dec 2021")]
+    [InlineData(5, 1990, null)]
+    public void A_screens_week_becomes_a_month(int week, int year, string? made) => Assert.Equal(made, Sincere.Engine.Monitor.MadeIn(week, year));
+
+    [Fact]
+    public void Colour_and_resolution_come_from_the_screens_own_data()
+    {
+        var e = new byte[128];
+        (e[18], e[19], e[20], e[54], e[56], e[58], e[59], e[61]) = (1, 4, 0xB5, 1, 0x00, 0xA0, 0xA0, 0x50);
+        Assert.Equal((10, 2560, 1440), Sincere.Engine.Monitor.FromEdid(e));
+        (e[19], e[54]) = (3, 0);
+        Assert.Equal((0, 0, 0), Sincere.Engine.Monitor.FromEdid(e));
+        Assert.Equal((0, 0, 0), Sincere.Engine.Monitor.FromEdid([1, 2, 3]));
+    }
+
+    [Fact]
+    public void A_screen_run_below_its_own_resolution_says_so()
+    {
+        var m = new Sincere.Engine.Monitor("Acer", NativeW: 2560, NativeH: 1440);
+        Assert.Null(m.Picture(2560, 1440));
+        Assert.Null(m.Picture(1440, 2560)); // turned on its side
+        Assert.Equal("made for 2560 x 1440", m.Picture(1920, 1080));
+    }
+
     [Fact]
     public void Hottest_leaves_out_limits_and_other_parts()
     {
