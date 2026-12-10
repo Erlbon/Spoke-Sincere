@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>sincere</AssemblyName>
+    <RootNamespace>Sincere.Cli</RootNamespace>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Self-contained on publish, so sincere.exe runs on a fresh Windows 11 PC without a .NET install. -->
+    <SelfContained Condition="'$(_IsPublishing)' == 'true'">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sincere.Engine\Sincere.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sincere.Tests" />
+  </ItemGroup>
+</Project>
