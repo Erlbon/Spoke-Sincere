@@ -4,8 +4,9 @@ The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's 
 
 Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
 
+- `SincereWindow.exe` is the window: Ianitor's Hardware window, with three pages more: Sensor graph, Health check and Compare.
 - `Sincere.Engine` is a .NET 10 library.
-- `sincere.exe` is a self-contained command line. Copy that one file to any 64-bit Windows 10 or 11 PC; it needs no .NET there.
+- `sincere.exe` is a self-contained command line. Copy either file to any 64-bit Windows 10 or 11 PC; neither needs .NET there.
 
 ## Use
 
@@ -41,8 +42,13 @@ A saved check holds the PC's name and its disks' serial numbers (that is how `co
 dotnet build Spoke-Sincere.slnx -c Release
 dotnet test Spoke-Sincere.slnx -c Release
 dotnet publish src\Sincere.Cli\Sincere.Cli.csproj -c Release -o publish
+dotnet publish src\Sincere.App\Sincere.App.csproj -c Release -o publish
 ```
+
+## The window's look
+
+The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
 
 ## Where it comes from
 
-Ported from Ianitor's PowerShell tools: sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check and `compare` are new.
+Ported from Ianitor's PowerShell tools: the window (`ianitor-hardware.ps1`), sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check, the sensor graph and `compare` are new.

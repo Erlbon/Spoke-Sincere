@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Sincere.Engine;
 
-namespace Sincere.Cli;
+namespace Sincere.Engine;
 
 /// <summary>
 /// Sensors to a CSV file, one line per reading. The columns are the sensors of the first reading. Every line is forced
