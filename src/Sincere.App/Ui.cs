@@ -350,7 +350,7 @@ internal sealed class Grid : Panel
         var (x, w) = (xs[i].X + 8, xs[i].W - 16);
         if (cell.Bars is { } bars)
         {
-            const int lh = 18, lw = 58, vw = 118;
+            const int lh = 18, lw = 58, vw = 160;
             var top = y + (h - bars.Count * lh) / 2;
             var (bx, bw) = (x + lw, Math.Max(30, w - lw - vw - 8));
             foreach (var b in bars)

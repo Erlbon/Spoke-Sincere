@@ -9,12 +9,14 @@ namespace Sincere.Engine;
 /// </summary>
 public sealed class SensorReader : IDisposable
 {
-    /// <summary>The kinds shown, in this order (Ianitor, decision 200). Amounts of data and speeds are left out.</summary>
+    /// <summary>The kinds shown, in this order (Ianitor, decision 200). Amounts of data and speeds are left out, but for a graphics card's memory.</summary>
     private static readonly SensorType[] Shown =
     [
         SensorType.Temperature, SensorType.Fan, SensorType.Voltage, SensorType.Current, SensorType.Power,
         SensorType.Clock, SensorType.Load, SensorType.Control, SensorType.Level,
     ];
+
+    private static readonly string[] CardMemory = ["GPU Memory Used", "GPU Memory Total", "D3D Dedicated Memory Used", "D3D Dedicated Memory Total"];
 
     private readonly Computer computer = new()
     {
@@ -65,8 +67,8 @@ public sealed class SensorReader : IDisposable
         var fresh = true;
         try { hardware.Update(); } catch (Exception e) when (e is not OutOfMemoryException) { fresh = false; }
         found.AddRange(hardware.Sensors
-            .Where(s => Shown.Contains(s.SensorType))
-            .OrderBy(s => Array.IndexOf(Shown, s.SensorType)).ThenBy(s => s.Index)
+            .Where(s => Shown.Contains(s.SensorType) || (s.SensorType == SensorType.SmallData && CardMemory.Contains(s.Name)))
+            .OrderBy(s => Shown.Contains(s.SensorType) ? Array.IndexOf(Shown, s.SensorType) : Shown.Length).ThenBy(s => s.Index)
             .Select(s => new SensorReading(s.Identifier.ToString(), name, hardware.HardwareType.ToString(), s.Name,
                 s.SensorType.ToString(), fresh && s.Value is { } v && float.IsFinite(v) ? Math.Round(v, 3) : null)));
         foreach (var sub in hardware.SubHardware) Add(sub, own, found);
