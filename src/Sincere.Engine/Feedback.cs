@@ -4,6 +4,7 @@ namespace Sincere.Engine;
 public static class Feedback
 {
     public const string Project = "https://github.com/Erlbon/Spoke-Sincere";
+    public const string Erlbon = "https://erlbon.github.io/";
     public const string Roda = "https://github.com/Erlbon/Roda";
 
     public static string Version => typeof(Feedback).Assembly.GetName().Version is { } v ? v.ToString(v.Revision > 0 ? 4 : 3) : "";

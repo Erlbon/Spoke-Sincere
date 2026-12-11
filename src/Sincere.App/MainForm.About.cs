@@ -8,14 +8,15 @@ internal sealed partial class MainForm
     {
         var p = NewPage("About");
         p.Header("About Sincere", "Hardware information and health check for Windows, a Spoke of Roda.");
-        p.Facts(
+        var facts = p.Facts(
         [
             ("Version", Feedback.Version),
             ("Licence", "Apache License 2.0"),
-            ("Made by", "Erlbon"),
+            ("Made by", "Erlbon - erlbon.github.io"),
             ("Changes", "None. Sincere only reads this PC"),
             ("Goes online", $"Only when you open the Network page: it asks {Outside.Service} for your outside address"),
-        ], "info", 18);
+        ], "info", 18, f => f.Name == "Made by" ? Theme.Amber : null);
+        facts.Rows.First(r => r.Cells[0]?.Text == "Made by").Click = () => Open("The website", Feedback.Erlbon);
 
         var about = Feedback.About(model!, elevated, SensorReader.DriverVersion());
         p.Section("send", "Send feedback");
