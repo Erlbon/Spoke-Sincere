@@ -11,6 +11,7 @@ internal sealed partial class MainForm
         var facts = p.Facts(
         [
             ("Version", Feedback.Version),
+            ("The name", "From Latin sincerus: sound, whole, genuine. What a health check hopes to find, told as it is"),
             ("Licence", "Apache License 2.0"),
             ("Made by", "Erlbon - erlbon.github.io"),
             ("Changes", "None. Sincere only reads this PC"),
