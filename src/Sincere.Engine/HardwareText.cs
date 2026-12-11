@@ -150,7 +150,7 @@ public static class Hw
             : m.Displays.Count > 0 ? $"{m.Displays.Count} display{S(m.Displays.Count)}: {string.Join(", ", m.Displays.Select(d => $"{d.W} x {d.H}"))}" : ""));
 
         var inner = Inner(m).ToList();
-        var outer = m.Storage.Except(inner).ToList();
+        var outer = m.Storage.Where(d => !d.Disk.IsVirtual).Except(inner).ToList();
         rows.Add(("storage", "Storage", inner.Count > 0
                 ? string.Join("\n", inner.Select(d => $"{(inner.Count > 1 && d.Letters.Count > 0 ? string.Join(" ", d.Letters) + " " : "")}{(d.Disk.Model.Length > 0 ? d.Disk.Model : d.Kind)} {Bytes(d.Disk.Size)}{(d.Disk.Health.Length > 0 ? (inner.Count > 1 ? " - " : " - health ") + Health(d.Disk.Health) : "")}"))
                 : outer.Count > 0 ? "Only USB disks found" : "No disks found",
@@ -162,8 +162,8 @@ public static class Hw
         return rows;
     }
 
-    /// <summary>The disks inside the PC, in the order of their drive letters.</summary>
-    private static IEnumerable<StorageDisk> Inner(HardwareModel m) => m.Storage.Where(d => !d.IsStick && d.Disk.Bus != "USB").OrderBy(d => d.Letters.FirstOrDefault() ?? "~");
+    /// <summary>The disks inside the PC, in the order of their drive letters. A virtual disk is a file on one of them.</summary>
+    private static IEnumerable<StorageDisk> Inner(HardwareModel m) => m.Storage.Where(d => !d.IsStick && d.Disk.Bus != "USB" && !d.Disk.IsVirtual).OrderBy(d => d.Letters.FirstOrDefault() ?? "~");
 
     public static string S(int n) => n == 1 ? "" : "s";
 

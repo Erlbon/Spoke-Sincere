@@ -243,6 +243,7 @@ public static partial class HardwareReader
         {
             var kind = d.Bus == "NVMe" ? "NVMe SSD" : d.Media == "SSD" ? "SSD" : d.Media == "HDD" ? "Hard disk" : "Disk";
             if (d.Bus == "USB") kind = "USB " + d.Media switch { "SSD" => "SSD", "HDD" => "disk", _ => "drive" };
+            if (d.IsVirtual) kind = "Virtual disk (a file)";
             var own = letters[d.Number].Order().ToList();
             return new StorageDisk(d, kind, own, own.Any(IsStick));
         }).ToList();

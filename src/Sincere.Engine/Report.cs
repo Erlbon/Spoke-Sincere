@@ -96,6 +96,9 @@ public sealed record DiskHealth
     /// <summary>The latest disk test, when one was run.</summary>
     public DiskTestResult? Test { get; init; }
 
+    /// <summary>A file that Windows shows as a disk.</summary>
+    internal bool IsVirtual => Badge == "VHD";
+
     /// <summary>The kind of disk in one word, as Generalmajor's badges have it.</summary>
     public string Badge => (Bus, Media) switch
     {
