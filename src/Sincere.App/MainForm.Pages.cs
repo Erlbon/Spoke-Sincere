@@ -54,12 +54,14 @@ internal sealed partial class MainForm
     private RoundButton Refresh_() => Button("Refresh", "refresh", async () => { if (!sample) await Again(); });
 
     /// <summary>Sincere changes nothing itself: this opens the part of Windows that does.</summary>
-    private RoundButton Opens(string text, string target, string arguments = "", string icon = "gear") => Button(text, icon, () =>
+    private RoundButton Opens(string text, string target, string arguments = "", string icon = "gear") => Button(text, icon, () => Open(text, target, arguments));
+
+    private void Open(string text, string target, string arguments = "")
     {
         try { Process.Start(new ProcessStartInfo(target, arguments) { UseShellExecute = true })?.Dispose(); }
         catch (Win32Exception e) when (e.NativeErrorCode == 1223) { } // the user said no to Windows' question
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { pages[current].Say($"{text} could not be opened on this Windows.", Theme.Warn); }
-    });
+    }
 
     private RoundButton CopyText() => Button("Copy as text", "copy", () => Copy(ReportWords));
 
