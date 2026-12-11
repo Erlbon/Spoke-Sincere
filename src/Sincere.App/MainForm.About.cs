@@ -28,13 +28,16 @@ internal sealed partial class MainForm
         p.Facts(about, "pulse", 18);
 
         p.Section("summary", "Built with");
+        Row Part(string name, string licence, string use, string page) => new(new Cell(name, Theme.Amber), licence, use) { Click = () => Open(name, page) };
         p.Add(new Grid(new Col("Part", 330), new Col("Licence", 190), new Col("Used for")), 18).Set(
         [
-            new("LibreHardwareMonitorLib 0.9.6", "MPL 2.0", "Temperatures, clocks and fans"),
-            new("DiskInfoToolkit, RAMSPDToolkit, BlackSharp", "MPL 2.0", "Disk and memory sensors"),
-            new("HidSharp", "Apache 2.0", "USB sensors"),
-            new(".NET 10", "MIT", "The program itself"),
-            new("PawnIO", "GPL 2.0", "The sensor driver. Not included"),
+            Part("LibreHardwareMonitorLib 0.9.6", "MPL 2.0", "Temperatures, clocks and fans", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor"),
+            Part("DiskInfoToolkit", "MPL 2.0", "Disk sensors", "https://github.com/Blacktempel/DiskInfoToolkit"),
+            Part("RAMSPDToolkit", "MPL 2.0", "Memory sensors", "https://github.com/Blacktempel/RAMSPDToolkit"),
+            Part("BlackSharp", "MPL 2.0", "Used by the two above", "https://github.com/Blacktempel/BlackSharp"),
+            Part("HidSharp", "Apache 2.0", "USB sensors", "https://software.seekye.com/hidsharp"),
+            Part(".NET 10", "MIT", "The program itself", "https://dotnet.microsoft.com/"),
+            Part("PawnIO", "GPL 2.0", "The sensor driver. Extra download", "https://pawnio.eu/"),
         ]);
     }
 }
