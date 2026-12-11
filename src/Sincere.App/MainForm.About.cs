@@ -4,42 +4,37 @@ namespace Sincere.App;
 
 internal sealed partial class MainForm
 {
+    private readonly ToolTip tip = new();
+
+    /// <summary>An entry in a dictionary, then quiet lines. docs\SPOKE-TEMPLATE.md: every new Spoke's About is made this way.</summary>
     private void BuildAbout()
     {
         var p = NewPage("About");
         content.Controls.Add(madeBy = new MadeBy(() => Open("The website", Feedback.Erlbon)) { Visible = false });
         madeBy.SendToBack();
-        p.Header("About Sincere", "Hardware information and health check for Windows, a Spoke of Roda.");
-        var facts = p.Facts(
-        [
-            ("Version", Feedback.Version),
-            ("The name", "From Latin sincerus: sound, whole, genuine. What a health check hopes to find, told as it is"),
-            ("Licence", "Apache License 2.0"),
-            ("Made by", "Erlbon - erlbon.github.io"),
-            ("Changes", "None. Sincere only reads this PC"),
-            ("Goes online", $"Only when you open the Network page: it asks {Outside.Service} for your outside address"),
-        ], "info", 18, f => f.Name == "Made by" ? Theme.Amber : null);
-        facts.Rows.First(r => r.Cells[0]?.Text == "Made by").Click = () => Open("The website", Feedback.Erlbon);
+
+        p.Add(new AboutEntry("sin·cere", "adjective, from Latin sincerus",
+            "sound, whole, genuine.",
+            "a program that tells you how your PC is doing. It changes nothing, and goes online only when you open the Network page."), 14);
 
         var about = Feedback.About(model!, elevated, SensorReader.DriverVersion());
-        p.Section("send", "Send feedback");
-        p.Add(Make.Label("Opens a public page on GitHub, where you write and send it yourself (it needs a GitHub account). The lines below are filled in for you, and you can take them out.", dim: true), 8);
         var send = Opens("Send feedback...", Feedback.Link(about), icon: "send");
         send.Amber = true;
-        p.Buttons(send, Opens("Sincere on GitHub", Feedback.Project, icon: "network"), Opens("Roda on GitHub", Feedback.Roda, icon: "network"));
-        p.Facts(about, "pulse", 18);
+        tip.SetToolTip(send, "Opens a public page on GitHub, with a few facts about this PC filled in.\nNothing is sent until you send it there.");
+        p.Status = Make.Label("", dim: true);
+        p.Status.Margin = new(4, 7, 0, 0);
+        p.Add(Make.Flow(Theme.Slate, true, send, p.Status), 24);
 
-        p.Section("summary", "Built with");
-        Row Part(string name, string licence, string use, string page) => new(new Cell(name, Theme.Amber), licence, use) { Click = () => Open(name, page) };
-        p.Add(new Grid(new Col("Part", 330), new Col("Licence", 190), new Col("Used for")), 18).Set(
-        [
-            Part("LibreHardwareMonitorLib 0.9.6", "MPL 2.0", "Temperatures, clocks and fans", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor"),
-            Part("DiskInfoToolkit", "MPL 2.0", "Disk sensors", "https://github.com/Blacktempel/DiskInfoToolkit"),
-            Part("RAMSPDToolkit", "MPL 2.0", "Memory sensors", "https://github.com/Blacktempel/RAMSPDToolkit"),
-            Part("BlackSharp", "MPL 2.0", "Used by the two above", "https://github.com/Blacktempel/BlackSharp"),
-            Part("HidSharp", "Apache 2.0", "USB sensors", "https://software.seekye.com/hidsharp"),
-            Part(".NET 10", "MIT", "The program itself", "https://dotnet.microsoft.com/"),
-            Part("PawnIO", "GPL 2.0", "The sensor driver. Extra download", "https://pawnio.eu/"),
-        ]);
+        void Follow(string name, string page) => Open(name, page);
+        p.Add(new LinkText($"Version {Feedback.Version}, built {Feedback.BuildDate}   ·   Apache License 2.0   ·   [Sincere on GitHub]   ·   [Roda]", Follow,
+            ("Sincere on GitHub", Feedback.Project), ("Roda", Feedback.Roda)), 8);
+        p.Add(new LinkText("Built with [LibreHardwareMonitor], [DiskInfoToolkit], [RAMSPDToolkit], [BlackSharp], [HidSharp] and [.NET 10]. The sensor driver, [PawnIO], is an extra download.", Follow,
+            ("LibreHardwareMonitor", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor"),
+            ("DiskInfoToolkit", "https://github.com/Blacktempel/DiskInfoToolkit"),
+            ("RAMSPDToolkit", "https://github.com/Blacktempel/RAMSPDToolkit"),
+            ("BlackSharp", "https://github.com/Blacktempel/BlackSharp"),
+            ("HidSharp", "https://software.seekye.com/hidsharp"),
+            (".NET 10", "https://dotnet.microsoft.com/"),
+            ("PawnIO", "https://pawnio.eu/")), 18);
     }
 }

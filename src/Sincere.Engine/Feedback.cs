@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Reflection;
+
 namespace Sincere.Engine;
 
 /// <summary>Feedback goes to the project's public issues. Sincere only opens the page: the user reads it and sends it.</summary>
@@ -9,13 +12,18 @@ public static class Feedback
 
     public static string Version => typeof(Feedback).Assembly.GetName().Version is { } v ? v.ToString(v.Revision > 0 ? 4 : 3) : "";
 
+    /// <summary>The day this program was built, such as "11 Dec 2026".</summary>
+    public static string BuildDate => DateTime.TryParseExact(
+        typeof(Feedback).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "BuildDate")?.Value,
+        "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "";
+
     /// <summary>What helps to find a fault. Never the PC's name, serial numbers or any address: the page is public.</summary>
     public static IReadOnlyList<(string Name, string Value)> About(HardwareModel m, bool elevated, string? driver)
     {
         string All(IEnumerable<string?> names) => string.Join(", ", names.Where(n => n is { Length: > 0 }).GroupBy(n => n).Select(g => (g.Count() > 1 ? $"{g.Count()} x " : "") + g.Key)) is { Length: > 0 } s ? s : "Not available";
         return
         [
-            ("Sincere", Version + (elevated ? ", as administrator" : ", not as administrator")),
+            ("Sincere", Version + (BuildDate.Length > 0 ? ", built " + BuildDate : "") + (elevated ? ", as administrator" : ", not as administrator")),
             ("Windows", m.Running),
             ("Processor", m.Cpu?.Name ?? "Not available"),
             ("Memory", Hw.Join(" ", Hw.Bytes(m.Memory.TotalBytes, true), m.Memory.Type) ?? "Not available"),

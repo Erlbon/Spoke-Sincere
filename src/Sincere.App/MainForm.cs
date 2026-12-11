@@ -32,6 +32,7 @@ internal sealed partial class MainForm : Form
 
     private readonly System.Windows.Forms.Timer themeTimer = new() { Interval = 1000 };
 
+    private readonly WindowIcon icon = new();
     private Panel side = null!;
     private MadeBy? madeBy;
     private string current = "Summary";
@@ -52,7 +53,6 @@ internal sealed partial class MainForm : Form
         MinimumSize = new(820, 680);
         StartPosition = FormStartPosition.CenterScreen;
         (BackColor, ForeColor, Font) = (Theme.Slate, Theme.Text, Theme.Ui);
-        using (var ico = typeof(MainForm).Assembly.GetManifestResourceStream("Sincere.ico")) Icon = new(ico!);
         MouseWheel += (_, e) => Wheel(e.Delta);
         Controls.Add(content);
         Controls.Add(side = Side());
@@ -67,7 +67,7 @@ internal sealed partial class MainForm : Form
         hub.Failed += problem => Post(() => sensorProblem = problem);
         hub.LogStopped += problem => Post(() => LogEnded("The log stopped: " + problem, () => Theme.Bad));
         timer.Tick += (_, _) => Tick();
-        themeTimer.Tick += (_, _) => { if (Theme.Changed()) Recolour(); };
+        themeTimer.Tick += (_, _) => { if (Theme.Changed()) Recolour(); icon.Follow(this); };
         themeTimer.Start();
 
         if (sample)
@@ -96,6 +96,7 @@ internal sealed partial class MainForm : Form
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
+        icon.Follow(this, again: true);
         ShowPage(current);
         ActiveControl = null;
         if (sample) return;

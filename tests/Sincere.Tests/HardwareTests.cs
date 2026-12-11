@@ -287,4 +287,7 @@ public class HardwareTests
         Assert.Empty(SecureBootReader.Parse(new byte[64]));
         Assert.Empty(SecureBootReader.Parse(Enumerable.Repeat((byte)0xFF, 64).ToArray()));
     }
+
+    [Fact]
+    public void The_build_date_is_known() => Assert.Matches(@"^\d{1,2} [A-Z][a-z]{2} 20\d\d$", Feedback.BuildDate);
 }
