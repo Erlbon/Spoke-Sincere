@@ -20,5 +20,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Sincere.Engine\Sincere.Engine.csproj" />
     <EmbeddedResource Include="Sincere.ico" LogicalName="Sincere.ico" />
+    <EmbeddedResource Include="Sincere-light.ico" LogicalName="Sincere-light.ico" />
   </ItemGroup>
 </Project>
