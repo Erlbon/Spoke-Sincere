@@ -94,8 +94,7 @@ internal sealed partial class MainForm
         "temp" => Theme.Temp(b.Part, b.Percent),
         "space" => b.Percent >= 95 ? Theme.Bad : b.Percent >= 85 ? Theme.Warn : Theme.Good,
         "mem" => b.Percent >= 85 ? Theme.Warn : Theme.Good,
-        "fan" => b.Warn ? Theme.Warn : Theme.Text,
-        "rate" => Theme.Text,
+        "fan" => b.Warn ? Theme.Warn : Theme.Good,
         "note" => Theme.TextDim,
         _ => Theme.Amber,
     };

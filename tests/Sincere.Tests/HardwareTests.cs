@@ -117,6 +117,44 @@ public class HardwareTests
         Assert.DoesNotContain(Environment.MachineName, link, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Each_disk_has_its_own_temperature()
+    {
+        SensorGroup Drive(string name, double now) => new(name, "storage", [new("Temperature", "Temperature", now, now, now), new("Warning Temperature", "Temperature", 80, 80, 80)]);
+        var nvme = new DiskHealth { Model = "NVMe INTEL SSDPEKKW256G7" };
+        var ssd = new DiskHealth { Model = "Samsung SSD 840 EVO 500GB" };
+        SensorGroup[] groups = [Drive("Samsung SSD 840 EVO 500GB", 31), Drive("INTEL SSDPEKKW256G7", 60)];
+        Assert.Equal(60, Hw.DiskTemp(nvme, groups));
+        Assert.Equal(31, Hw.DiskTemp(ssd, groups));
+        Assert.Null(Hw.DiskTemp(ssd, [groups[0], groups[0]]));
+        Assert.Equal(40, Hw.DiskTemp(ssd with { TemperatureC = 40 }, []));
+
+        var m = new HardwareModel(DateTime.Now, "Title", [], "Windows 11", null, new(1L << 36, [], 0, 0, "DDR4", 2133), new(null, null, null, null, null, null, null, null, null, null, null, null, null), [], [],
+            [new(ssd, "SSD", ["D:"], false), new(nvme, "NVMe SSD", ["C:"], false)], [], new());
+        Assert.Equal([("Temp C:", "60 C"), ("Temp D:", "31 C")], Hw.Bars(m, groups, null, null, [], null, null)["storage"].Select(b => (b.Label, b.Text)));
+    }
+
+    [Fact]
+    public void The_graphics_memory_is_the_cards_own()
+    {
+        SensorGroup Card(string name, params (string Name, double Mb)[] data) => new(name, "gpu", [.. data.Select(d => new SensorLine(d.Name, "SmallData", d.Mb, d.Mb, d.Mb))]);
+        var big = Card("Quadro", ("GPU Memory Used", 1536), ("GPU Memory Total", 5120));
+        var small = Card("Radeon", ("D3D Dedicated Memory Used", 100));
+        Assert.Equal((1536.0 * (1 << 20), 5120.0 * (1 << 20)), Hw.CardMemory([small, big], []));
+        Assert.Null(Hw.CardMemory([small], []));
+        Assert.Equal((100.0 * (1 << 20), 1.0 * (1 << 30)), Hw.CardMemory([small], [new("Radeon", null, 1 << 30, null, null, null, 0)]));
+    }
+
+    [Fact]
+    public void Fans_and_network_are_bars()
+    {
+        var m = new HardwareModel(DateTime.Now, "Title", [], "Windows 11", null, new(1L << 36, [], 0, 0, "DDR4", 2133), new(null, null, null, null, null, null, null, null, null, null, null, null, null), [], [], [], [], new());
+        SensorGroup[] groups = [new("Board", "board", [new("Fan #2", "Fan", 1500, 0, 1500), new("Fan #3", "Fan", 0, 0, 0)]), new("Card", "gpu", [new("GPU", "Fan", 4000, 0, 4000)])];
+        var bars = Hw.Bars(m, groups, null, null, [], null, new(125_000, 12_500, 1_250_000, 12_500));
+        Assert.Equal([("Fan #2", 50.0, "1,500 rpm"), ("GPU fan", 100.0, "4,000 rpm")], bars["board"].Select(b => (b.Label, b.Percent!.Value, b.Text)));
+        Assert.Equal([("Down", 10.0, "1.0 Mbit/s, max 10 Mbit/s"), ("Up", 10.0, "100 kbit/s, max 100 kbit/s")], bars["network"].Select(b => (b.Label, b.Percent!.Value, b.Text)));
+    }
+
     private sealed class FakeDisk(long size, Func<long, int, int> read) : IDiskSource
     {
         public long Size => size;

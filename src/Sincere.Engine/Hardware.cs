@@ -213,8 +213,24 @@ public static partial class HardwareReader
     internal static string? Friendly(string? version) => version?.Count(char.IsLetter) >= 3 ? version : null;
 
     private static List<GraphicsCard> Cards() => Wmi("* FROM Win32_VideoController").Select(v => new GraphicsCard(Text(v, "Name"), Text(v, "AdapterCompatibility"),
-        Number(v, "AdapterRAM") is < 0 and var r ? r + 4294967296.0 : Number(v, "AdapterRAM"), Text(v, "DriverVersion"), Date(v, "DriverDate")?.ToString("d MMM yyyy", Ic),
+        CardMemory(Text(v, "Name")) ?? (Number(v, "AdapterRAM") is < 0 and var r ? r + 4294967296.0 : Number(v, "AdapterRAM")), Text(v, "DriverVersion"), Date(v, "DriverDate")?.ToString("d MMM yyyy", Ic),
         Number(v, "CurrentHorizontalResolution") is > 0 and var w ? $"{w:0} x {Number(v, "CurrentVerticalResolution"):0}" : null, (int)Number(v, "CurrentRefreshRate"), Text(v, "PNPDeviceID") is { } id ? PciLinks.Of(id) : null)).ToList();
+
+    /// <summary>WMI cannot count past 4 GB; the driver's own number in the registry can.</summary>
+    private static double? CardMemory(string? name)
+    {
+        try
+        {
+            using var all = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            foreach (var number in all?.GetSubKeyNames().Where(n => n.All(char.IsAsciiDigit)) ?? [])
+            {
+                using var card = all!.OpenSubKey(number);
+                if (Clean(card?.GetValue("DriverDesc") as string) == name && card?.GetValue("HardwareInformation.qwMemorySize") is long and > 0 and var bytes) return (double)(long)bytes;
+            }
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        return null;
+    }
 
     private static List<StorageDisk> Storage()
     {
@@ -450,12 +466,16 @@ public sealed class CpuCounters : IDisposable
     }
 }
 
+/// <summary>Bytes per second: now, and the fastest since the program started.</summary>
+public sealed record NetworkUse(double Down, double Up, double MaxDown, double MaxUp);
+
 /// <summary>Bytes per second over the connected adapters, between two calls.</summary>
 public sealed class NetworkRates
 {
     private (double Down, double Up, long At, int Seen)? last;
+    private double maxDown, maxUp;
 
-    public (double Down, double Up)? Read(IEnumerable<NetworkCard> cards)
+    public NetworkUse? Read(IEnumerable<NetworkCard> cards)
     {
         var macs = cards.Where(c => c.Connected && c.Mac is not null).Select(c => c.Mac!.Replace(":", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         double down = 0, up = 0;
@@ -477,7 +497,9 @@ public sealed class NetworkRates
         if (seen == 0 || before is not { } b || b.Seen != seen) return null;
         var seconds = Stopwatch.GetElapsedTime(b.At, now).TotalSeconds;
         // Too short or too long ago to mean anything, or a counter that started again.
-        return seconds is > 0.2 and < 15 && down >= b.Down && up >= b.Up ? ((down - b.Down) / seconds, (up - b.Up) / seconds) : null;
+        if (!(seconds is > 0.2 and < 15 && down >= b.Down && up >= b.Up)) return null;
+        var (d, u) = ((down - b.Down) / seconds, (up - b.Up) / seconds);
+        return new(d, u, maxDown = Math.Max(maxDown, d), maxUp = Math.Max(maxUp, u));
     }
 }
 

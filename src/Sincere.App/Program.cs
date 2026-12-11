@@ -104,11 +104,11 @@ internal static class Sample
             new("Intel Core i7 (sample)", "cpu", cpu),
             new("Motherboard (sample)", "board", [new("CPU fan", "Fan", 4210, 0, 4400), new("System", "Temperature", 44, 38, 45)]),
             new("Memory (sample)", "memory", [new("DIMM #1", "Temperature", 41, 36, 43)]),
-            new("Intel Graphics (sample)", "gpu", [new("GPU Core", "Temperature", 46, 40, 52)]),
+            new("Intel Graphics (sample)", "gpu", [new("GPU Core", "Temperature", 46, 40, 52), new("GPU Memory Used", "SmallData", 70, 60, 90)]),
             new("Samsung NVMe (sample)", "storage", [new("Composite", "Temperature", 62, 58, 63)]),
         ];
     }
 
     public static Dictionary<string, List<SummaryBar>> Bars(HardwareModel m) => Hw.Bars(m, Groups(), new(null, null, 97, []), (11.4 * (1L << 30), 32L << 30),
-        [new("C:", 1e12, 1.1e11, false), new("E:", 64e9, 38e9, true)], 76, (2.9e6, 1.6e5));
+        [new("C:", 1e12, 1.1e11, false), new("E:", 64e9, 38e9, true)], 76, new(2.9e6, 1.6e5, 1.1e7, 2.4e6));
 }

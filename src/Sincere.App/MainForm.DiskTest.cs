@@ -124,13 +124,7 @@ internal sealed partial class MainForm
     }
 
     /// <summary>The tested disk's own sensor. Two disks of the same model cannot be told apart: then none.</summary>
-    private double? TestCelsius()
-    {
-        if (test is null) return null;
-        var mine = groups.Where(g => g.Kind == "storage" && test.Disk.Model.Contains(g.Name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (mine.Count != 1) return null;
-        return mine[0].Sensors.Where(s => s.Type == "Temperature" && s.Value > 0 && !new SensorReading("", "", "", s.Name, "", null).IsLimit).Select(s => s.Value).Max();
-    }
+    private double? TestCelsius() => test is null ? null : Hw.DiskTemp(test.Disk with { TemperatureC = null }, groups); // a reading from before the test says nothing
 
     private void TestTick()
     {

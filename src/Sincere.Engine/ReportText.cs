@@ -108,6 +108,7 @@ public static class ReportText
             "Voltage" => v.ToString("0.000 'V'", Ic),
             "Current" => v.ToString("0.00 'A'", Ic),
             "Power" => v.ToString("0.0 'W'", Ic),
+            "SmallData" => v.ToString("0 'MB'", Ic),
             "Clock" => v.ToString("0 'MHz'", Ic),
             _ => v.ToString("0 '%'", Ic),
         };
