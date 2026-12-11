@@ -63,3 +63,8 @@ The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept
 ## Where it comes from
 
 Ported from Ianitor's PowerShell tools: the window (`ianitor-hardware.ps1`), sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check, the sensor graph and `compare` are new.
+
+---
+
+<a href="https://erlbon.github.io"><picture><source media="(prefers-color-scheme: dark)" srcset="art/erlbon/erlbon-solid-white.svg"><img src="art/erlbon/erlbon-solid-black.svg" alt="erlbon" width="32" height="32"></picture></a>
+[Made by erlbon](https://erlbon.github.io)
