@@ -7,6 +7,8 @@ internal sealed partial class MainForm
     private void BuildAbout()
     {
         var p = NewPage("About");
+        content.Controls.Add(madeBy = new MadeBy(() => Open("The website", Feedback.Erlbon)) { Visible = false });
+        madeBy.SendToBack();
         p.Header("About Sincere", "Hardware information and health check for Windows, a Spoke of Roda.");
         var facts = p.Facts(
         [

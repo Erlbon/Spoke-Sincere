@@ -33,6 +33,7 @@ internal sealed partial class MainForm : Form
     private readonly System.Windows.Forms.Timer themeTimer = new() { Interval = 1000 };
 
     private Panel side = null!;
+    private MadeBy? madeBy;
     private string current = "Summary";
     private HardwareModel? model;
     private IReadOnlyList<SensorGroup> groups = [];
@@ -176,6 +177,7 @@ internal sealed partial class MainForm : Form
         PaintNav();
         foreach (var (key, page) in pages) page.Visible = key == name;
         if (!pages.TryGetValue(name, out var p)) return;
+        madeBy!.Visible = name == "About";
         p.Update_?.Invoke();
         UpdateStrips();
         p.Arrange();
