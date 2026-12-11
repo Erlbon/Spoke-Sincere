@@ -12,7 +12,7 @@ internal sealed partial class MainForm
         [
             ("Version", Feedback.Version),
             ("Licence", "Apache License 2.0"),
-            ("Made by", "Erlbon, with the look of Ianitor's Hardware window"),
+            ("Made by", "Erlbon"),
             ("Changes", "None. Sincere only reads this PC"),
             ("Goes online", $"Only when you open the Network page: it asks {Outside.Service} for your outside address"),
         ], "info", 18);
