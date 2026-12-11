@@ -5,6 +5,7 @@ The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's 
 Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
 
 - `SincereWindow.exe` is the window: Ianitor's Hardware window, with four pages more: Sensor graph, Health check, Compare and About.
+- `SincereSetup` installs both programs for one user, without administrator, in `%LOCALAPPDATA%\Programs\Spoke-Sincere`, with a Start menu entry and an uninstaller. It records itself in `HKCU\Software\Spokes\Sincere`, where Roda's Spoke manager looks.
 - `Sincere.Engine` is a .NET 10 library.
 - `sincere.exe` is a self-contained command line. Copy either file to any 64-bit Windows 10 or 11 PC; neither needs .NET there.
 
@@ -57,7 +58,7 @@ The **gear buttons** open the part of Windows where things are changed (display,
 
 The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. The colours follow the theme picked in Roda, and change with it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
 
-**A release:** set the version in `Directory.Build.props`, write `RELEASE-NOTES.md`, push, then push the tag `v<version>`. GitHub builds it (`pack.ps1`) and puts up the zip with its `SHA256SUMS`.
+**A release:** set the version in `Directory.Build.props`, write `RELEASE-NOTES.md`, push, then push the tag `v<version>`. GitHub builds it (`pack.ps1`) and puts up the setup and the zip with their `SHA256SUMS`.
 
 ## Where it comes from
 

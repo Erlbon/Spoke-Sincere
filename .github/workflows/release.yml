@@ -23,6 +23,9 @@ jobs:
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, but the version is $version." }
       - run: dotnet test Spoke-Sincere.slnx -c Release
+      - name: NSIS, for the setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
       - name: Pack
         shell: pwsh
         run: ./pack.ps1
