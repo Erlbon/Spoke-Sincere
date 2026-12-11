@@ -118,7 +118,7 @@ internal sealed partial class MainForm
     private void ShowStressButtons()
     {
         var on = sample || stress is not null;
-        (card.Start.Enabled, card.Stop.Enabled, card.Start.Amber, card.Stop.Amber) = (!on, on, !on, on);
+        (card.Start.Enabled, card.Stop.Enabled, card.Start.Amber, card.Stop.Loud) = (!on, on, !on, on);
     }
 
     /// <summary>The panel's words and numbers. True when its height changed.</summary>

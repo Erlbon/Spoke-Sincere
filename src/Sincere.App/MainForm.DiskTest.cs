@@ -154,7 +154,7 @@ internal sealed partial class MainForm
         var idle = may ? "Idle. It takes a few minutes for an SSD, and hours for a big hard disk." : "Reading a whole disk needs administrator.";
         (testCard.State.Text, testCard.State.ForeColor) = test is null ? (idle, Theme.TextDim) : (testWords, testColour());
         foreach (var (_, b) in testCard.Starts) (b.Enabled, b.Amber, b.Visible) = (!testRunning, !testRunning, may);
-        (testCard.Stop.Enabled, testCard.Stop.Amber, testCard.Stop.Visible) = (testRunning, testRunning, may);
+        (testCard.Stop.Enabled, testCard.Stop.Loud, testCard.Stop.Visible) = (testRunning, testRunning, may);
         (testCard.Repeat.Text, testCard.Repeat.Enabled, testCard.Repeat.Visible) = (testRepeat ? "Repeat: on" : "Repeat: off", !testRunning, may);
         testCard.Admin.Visible = !may;
         testCard.Graph.Visible = testCard.Facts.Visible = test is not null;
