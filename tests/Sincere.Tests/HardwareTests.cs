@@ -130,8 +130,9 @@ public class HardwareTests
         Assert.Equal(40, Hw.DiskTemp(ssd with { TemperatureC = 40 }, []));
 
         var m = new HardwareModel(DateTime.Now, "Title", [], "Windows 11", null, new(1L << 36, [], 0, 0, "DDR4", 2133), new(null, null, null, null, null, null, null, null, null, null, null, null, null), [], [],
-            [new(ssd, "SSD", ["D:"], false), new(nvme, "NVMe SSD", ["C:"], false)], [], new());
+            [new(new() { Model = "Msft Virtual Disk", Bus = "File Backed Virtual", TemperatureC = 1 }, "Virtual disk", [], false), new(ssd, "SSD", ["D:"], false), new(nvme, "NVMe SSD", ["C:"], false)], [], new());
         Assert.Equal([("Temp C:", "60 C"), ("Temp D:", "31 C")], Hw.Bars(m, groups, null, null, [], null, null)["storage"].Select(b => (b.Label, b.Text)));
+        Assert.DoesNotContain("Virtual", string.Join(" ", Hw.Summary(m).Select(r => r.Main + r.Sub)));
     }
 
     [Fact]
