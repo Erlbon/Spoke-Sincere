@@ -13,7 +13,7 @@ From top to bottom, on the page's own background. No table, no boxes.
 5. **Quiet lines**, dim, with links:
    `Version 0.1.0.1, built 11 Dec 2026 · Apache License 2.0 · <name> on GitHub · Roda`
    `Built with <each part, linked to its own page>.` Anything the program needs but does not bring is named as an extra download.
-6. **The bottom row**, under a thin line: "made by erlbon" on the left, the erlbon mark in the right corner. Both open https://erlbon.github.io.
+6. **The bottom row**, under a thin line: "made by erlbon" on the left, the erlbon mark in the right corner. Both open https://erlbon.github.io. The mark is the one in `art/erlbon` (joined at the top, chosen 11 December 2026): black on a light theme, white on a dark one, never another colour.
 
 Files: `MainForm.About.cs` (the words), `AboutEntry.cs` (items 1 to 3, and the linked text), `MadeBy.cs` (item 6). The build date comes from `Directory.Build.props` and `Feedback.BuildDate`.
 
