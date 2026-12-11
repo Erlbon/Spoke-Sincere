@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Sincere.Tests" />
+    <InternalsVisibleTo Include="SincereWindow" />
   </ItemGroup>
 </Project>

@@ -59,7 +59,8 @@ public static class DiskReader
             throw new TimeoutException($"Windows gave no answer about the disks in {limit.TotalSeconds:0} seconds. A failing disk can cause this.");
         }
         if (process.ExitCode != 0) throw new InvalidOperationException("Get-PhysicalDisk failed: " + errors.Result);
-        return Parse(output.Result);
+        var links = PciLinks.Disks();
+        return Parse(output.Result).Select(d => d.Bus == "NVMe" && links.TryGetValue(d.Number, out var link) ? d with { Link = link } : d).ToList();
     }
 
     internal static IReadOnlyList<DiskHealth> Parse(string json)

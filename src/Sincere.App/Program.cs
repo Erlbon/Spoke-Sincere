@@ -70,6 +70,27 @@ internal static class Sample
             }, Sample: true);
     }
 
+    /// <summary>A disk that reads a little, errs once and answers late once.</summary>
+    private sealed class Disk : IDiskSource
+    {
+        public long Size => 2L << 30;
+        public int Read(Memory<byte> into, long offset)
+        {
+            if (offset == 300L << 20) throw new IOException("sample");
+            if (offset > 1300L << 20) Thread.Sleep(Timeout.Infinite); // the picture is of a test that is running
+            Thread.Sleep(offset == 800L << 20 ? 1100 : 1);
+            return into.Length;
+        }
+        public void Dispose() { }
+    }
+
+    public static DiskTest Test(DiskHealth disk)
+    {
+        var t = new DiskTest(disk, false, () => new Disk());
+        t.Start();
+        return t;
+    }
+
     public static IReadOnlyList<SensorGroup> Groups()
     {
         List<SensorLine> cpu = [new("CPU Package", "Temperature", 84, 45, 87), new("Core Max", "Temperature", 86, 46, 91)];

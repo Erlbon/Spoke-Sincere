@@ -117,6 +117,97 @@ public class HardwareTests
         Assert.DoesNotContain(Environment.MachineName, link, StringComparison.OrdinalIgnoreCase);
     }
 
+    private sealed class FakeDisk(long size, Func<long, int, int> read) : IDiskSource
+    {
+        public long Size => size;
+        public int Read(Memory<byte> into, long offset) => read(offset, into.Length);
+        public void Dispose() { }
+    }
+
+    private static DiskTest Tested(long size, Func<long, int, int> read)
+    {
+        var t = new DiskTest(new() { Number = "1", Size = size }, false, () => new FakeDisk(size, read));
+        t.Start();
+        Assert.True(t.Finished.Wait(10000));
+        return t;
+    }
+
+    [Fact]
+    public void A_healthy_disk_is_read_to_its_last_byte()
+    {
+        var last = 0L;
+        var size = (9L << 20) + 512;
+        var r = Tested(size, (at, n) => { last = at + n; return n; }).Result(null, 0);
+        Assert.Equal(size, last);
+        Assert.Equal(size, r.BytesRead);
+        Assert.True(r.WholeDisk);
+        Assert.False(r.Failed);
+    }
+
+    [Fact]
+    public void One_bad_spot_is_counted_and_the_rest_is_read()
+    {
+        var r = Tested(16 << 20, (at, n) => at == 4 << 20 ? throw new IOException("bad block", unchecked((int)0x80070017)) : n).Result(null, 1);
+        Assert.Equal(1, r.Errors);
+        Assert.True(r.WholeDisk);
+        Assert.True(r.Failed);
+        Assert.Equal(12 << 20, r.BytesRead);
+        Assert.Contains("1 read error, ", r.Words);
+    }
+
+    [Fact]
+    public void A_disk_that_disappears_ends_the_test()
+    {
+        var r = Tested(40 << 20, (at, n) => at >= 8 << 20 ? throw new IOException("gone", unchecked((int)0x8007048F)) : n).Result(null, null);
+        Assert.True(r.Failed);
+        Assert.False(r.WholeDisk);
+        Assert.Equal(1, r.Errors);
+        Assert.StartsWith("The disk stopped answering", r.Ended);
+        Assert.Contains("not the whole disk", r.Words);
+    }
+
+    [Fact]
+    public void A_dead_disk_is_not_read_for_ever()
+    {
+        var r = Tested(4L << 40, (_, _) => throw new IOException("bad", unchecked((int)0x80070017))).Result(null, 0);
+        Assert.Equal(50, r.Errors);
+        Assert.True(r.Failed);
+    }
+
+    [Theory]
+    [InlineData(3, 4, 3, 4, "PCIe 3.0 x4", true)]
+    [InlineData(3, 2, 3, 4, "PCIe 3.0 x2 of x4", false)]
+    [InlineData(1, 8, 3, 16, "PCIe 1.0 x8 of 3.0 x16", false)]
+    public void A_narrow_link_is_told(int speed, int lanes, int maxSpeed, int maxLanes, string words, bool full)
+    {
+        var l = new PciLink(speed, lanes, maxSpeed, maxLanes);
+        Assert.Equal(words, l.Short);
+        Assert.Equal(full, l.IsFull);
+    }
+
+    [Fact]
+    public void Link_and_test_are_saved_with_the_check_and_older_checks_still_open()
+    {
+        var disk = new DiskHealth { Number = "1", Model = "M", Bus = "NVMe", Health = "Healthy", Link = new(3, 2, 3, 4), Test = new() { BytesRead = 1_000_000_000, Errors = 2, Failed = true } };
+        var check = new CheckReport { Machine = "A", Window = new(DateTime.Today, DateTime.Now), Disks = [disk], Cards = [new("Card", new(1, 8, 3, 16))] };
+        var back = ReportFile.FromJson(ReportFile.ToJson(check));
+        Assert.Equal(disk, back.Disks[0]);
+        Assert.Equal(check.Cards[0], back.Cards[0]);
+        Assert.True(back.HasFindings);
+        Assert.Contains("PCIe 3.0 x2 of x4", ReportText.Compare([back, back]));
+        var old = ReportFile.FromJson("""{ "schema": 1, "machine": "A", "window": { "from": "2026-12-01", "to": "2026-12-02" }, "disks": [{ "number": "0", "model": "M" }] }""");
+        Assert.Null(old.Disks[0].Link);
+        Assert.Empty(old.Cards);
+    }
+
+    [Theory]
+    [InlineData("NVMe", "SSD", "NVMe")]
+    [InlineData("SATA", "SSD", "SSD")]
+    [InlineData("SATA", "HDD", "HDD")]
+    [InlineData("USB", "Unspecified", "USB")]
+    [InlineData("File Backed Virtual", "", "VHD")]
+    public void Each_kind_of_disk_has_its_badge(string bus, string media, string badge) => Assert.Equal(badge, new DiskHealth { Bus = bus, Media = media }.Badge);
+
     [Fact]
     public void Hottest_leaves_out_limits_and_other_parts()
     {

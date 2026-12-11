@@ -210,15 +210,15 @@ public static class Hw
 
     public static List<(string Name, string Value)> Card(GraphicsCard g) => Facts(("Adapter", g.Name ?? "Not available"), ("Maker", g.Maker),
         ("Video memory", g.VramBytes > 0 ? Bytes(g.VramBytes, true) + (g.VramBytes >= 4294967296.0 - 1048576 ? " or more" : "") : null),
-        ("Screen mode", g.Mode is null ? null : g.Mode + (g.Hz > 1 ? $", {g.Hz} Hz" : "")), ("Driver", Join(", ", g.Driver, g.DriverDate)));
+        ("Connection", g.Link?.Card), ("Screen mode", g.Mode is null ? null : g.Mode + (g.Hz > 1 ? $", {g.Hz} Hz" : "")), ("Driver", Join(", ", g.Driver, g.DriverDate)));
 
     public static List<(string Name, string Value)> Disk(StorageDisk s)
     {
         var d = s.Disk;
-        return Facts(($"Disk {d.Number}", d.Model.Length > 0 ? d.Model : s.Kind), ("Type", $"{s.Kind}, {Bytes(d.Size)}{(d.Bus.Length > 0 ? $", {d.Bus} bus" : "")}"), ("Health", Health(d.Health)),
+        return Facts(($"Disk {d.Number}", d.Model.Length > 0 ? d.Model : s.Kind), ("Type", $"{s.Kind}, {Bytes(d.Size)}{(d.Bus.Length > 0 ? $", {d.Bus} bus" : "")}"), ("Connection", d.Link?.Disk), ("Health", Health(d.Health)),
             ("Temperature", d.TemperatureC is > 0 and var t ? Temp((double)t) + (d.TemperatureMaxC > 0 ? $" (rated max {d.TemperatureMaxC} C)" : "") : null),
             ("Power-on time", d.PowerOnHours is > 0 and var h ? string.Create(Ic, $"{h} h ({h / 8760.0:0.0} years)") : null),
-            ("Life used", d.WearPercent is { } w ? $"{w} %" : null), ("Drive letters", string.Join(" ", s.Letters)), ("This disk", s.IsStick ? "Your IanitorPE stick" : null));
+            ("Life used", d.WearPercent is { } w ? $"{w} %" : null), ("Drive letters", string.Join(" ", s.Letters)), ("Last test", d.Test?.Words.Replace("Disk test: ", "")), ("This disk", s.IsStick ? "Your IanitorPE stick" : null));
     }
 
     public static List<(string Name, string Value)> Card(NetworkCard n) => Facts((n.Kind, n.Name), ("MAC address", n.Mac),

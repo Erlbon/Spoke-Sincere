@@ -77,6 +77,8 @@ internal sealed partial class MainForm : Form
             answered = true;
             foreach (var v in new[] { 52, 53, 60, 68, 74, 78, 80, 81, 82, 83, 83, 84, 84, 85, 86, 87, 85, 84, 84, 84 }) stressLine.Add(v);
             (stressPeak, stressClock, stressed) = (87, 3400, true);
+            (test, testRunning, testPeak, testEvents) = (Sample.Test(model.Storage[0].Disk), true, 66, 0);
+            (testColour, testWords) = (() => Theme.Warn, "Reading disk 0 (sample) ... 3 min 12 s");
             BuildPages();
         }
         else
@@ -158,11 +160,11 @@ internal sealed partial class MainForm : Form
             var b = navButtons[key];
             var here = key == current;
             var stressing = key == "Sensors" && stress is not null;
-            var logging = key == "Graph" && hub.IsLogging;
+            var logging = (key == "Graph" && hub.IsLogging) || (key == "Storage" && testRunning);
             b.BackColor = here ? Theme.SlateRise : Theme.SlateDark;
             b.ForeColor = stressing || logging ? Theme.Warn : here ? Theme.Text : Theme.TextDim;
             b.Image = Icons.Get(stressing ? "flame" : icon, 18, stressing || logging || here ? Theme.Amber : Theme.TextDim);
-            b.Text = "  " + (stressing ? "Stress test running" : logging ? "Log is running" : text);
+            b.Text = "  " + (stressing ? "Stress test running" : logging ? key == "Storage" ? "Disk test running" : "Log is running" : text);
             b.Invalidate();
         }
         Text = "Sincere - " + Nav.First(n => n.Key == current).Text + (stress is not null ? "  [Stress test is running]" : "");
@@ -223,8 +225,9 @@ internal sealed partial class MainForm : Form
 
     private void Tick()
     {
-        if (WindowState == FormWindowState.Minimized && stress is null) return;
         if (stress is not null) StressTick();
+        TestTick();
+        if (WindowState == FormWindowState.Minimized) return;
         UpdateStrips();
         if (pages.TryGetValue(current, out var p)) p.Update_?.Invoke();
     }
@@ -248,7 +251,7 @@ internal sealed partial class MainForm : Form
     {
         UseWaitCursor = true;
         outsideAsked = false;
-        try { model = await Task.Run(HardwareReader.Read); }
+        try { model = await Task.Run(HardwareReader.Read); model = model with { Storage = model.Storage.Select(s => s with { Disk = WithTest(s.Disk) }).ToList() }; }
         finally { UseWaitCursor = false; }
         BuildPages();
         ShowPage(current);
@@ -412,7 +415,8 @@ internal sealed partial class MainForm : Form
     // ---- closing ----
 
     private bool MayStop(string what) =>
-        !hub.IsLogging || MessageBox.Show(this, $"The sensor log is running. Stop it and {what}?", "Sincere", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        (!testRunning || sample || MessageBox.Show(this, $"The disk test is running. Stop it and {what}?", "Sincere", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+        && (!hub.IsLogging || MessageBox.Show(this, $"The sensor log is running. Stop it and {what}?", "Sincere", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes);
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -427,6 +431,7 @@ internal sealed partial class MainForm : Form
         themeTimer.Stop();
         stop.Cancel();
         stress?.Dispose();
+        test?.Dispose();
         hub.Dispose();
         base.OnFormClosed(e);
         Environment.Exit(0); // a check still waiting for a dying disk must not keep the program alive

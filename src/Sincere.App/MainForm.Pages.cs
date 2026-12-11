@@ -258,9 +258,15 @@ internal sealed partial class MainForm
         p.Header("Storage", $"{m.Storage.Count} disk{Hw.S(m.Storage.Count)}. Health is read from Windows (SMART). Errors are in Health check.");
         if (m.Windows.Count > 0) p.Facts(m.Windows.Select(w => ("Windows on " + w.Drive, w.Name)), "windows", 16, keyW: 170);
         foreach (var d in m.Storage)
-            p.Facts(Hw.Disk(d), "storage", 16, f => f.Name switch { "Health" => HealthColour(d.Disk.Health), "Temperature" => Theme.Temp("storage", d.Disk.TemperatureC), _ => null });
+            p.Facts(Hw.Disk(d), "badge:" + d.Disk.Badge, 16, f => f.Name switch { "Health" => HealthColour(d.Disk.Health), "Connection" when d.Disk.Link is { IsFull: false } => Theme.Warn, "Last test" when d.Disk.Test is { Failed: true } => Theme.Bad, "Temperature" => Theme.Temp("storage", d.Disk.TemperatureC), _ => null });
         if (m.Storage.Count == 0) p.Add(Make.Label("No disks found.", dim: true), 16);
+        if (m.Storage.Count > 0) p.Add(BuildDiskTest(m.Storage), 16);
         LiveSensors(p, "storage");
+        if (m.Storage.Count > 0)
+        {
+            var sensors = p.Update_!;
+            p.Update_ = () => { sensors(); if (ShowTest()) p.Arrange(); };
+        }
         p.Buttons(Refresh_(), Opens("Disk settings", "ms-settings:disksandvolumes"), CopyText());
     }
 

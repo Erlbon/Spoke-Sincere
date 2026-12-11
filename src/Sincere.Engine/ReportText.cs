@@ -53,8 +53,13 @@ public static class ReportText
         {
             b.AppendLine(Ic, $"  {d.Number}  {d.Model}  {Size(d.Size)} {d.Bus}  {d.Health}{(d.IsConcern ? "  <-- look at this" : "")}");
             if (d.Location.Length > 0) b.AppendLine("     " + d.Location);
+            if (d.Link is { } link) b.AppendLine("     " + link.Disk);
             if (d.CountersRead) b.AppendLine("     " + Counters(d));
+            if (d.Test is { } test) b.AppendLine("     " + test.Words);
         }
+
+        if (r.Cards.Count > 0) b.AppendLine().AppendLine("GRAPHICS");
+        foreach (var c in r.Cards) b.AppendLine(Ic, $"  {c.Name}  {c.Link.Card}");
 
         if (r.Unread.Contains("the sensors")) b.AppendLine().AppendLine("SENSORS").AppendLine("  could not be read");
         else if (r.Sensors.Count > 0) b.AppendLine().AppendLine("SENSORS").Append(Sensors(r.Sensors.Where(s => s.Kind is "Temperature" or "Fan" or "Power")));
@@ -78,6 +83,9 @@ public static class ReportText
         Errors("write", d.WriteErrors, d.WriteErrorsUncorrected);
         return parts.Count > 0 ? string.Join(", ", parts) : "the drive gives no details";
     }
+
+    /// <summary>Health, connection, counters and test, in one line.</summary>
+    public static string Disk(DiskHealth d, string health) => string.Join(", ", new[] { health, d.Link?.Short, d.CountersRead ? Counters(d) : null, d.Test?.Words }.Where(x => x is { Length: > 0 }));
 
     public static string Sensors(IEnumerable<SensorReading> readings)
     {
@@ -133,6 +141,9 @@ public static class ReportText
                 Row($"  {k.Name.Replace("Microsoft-Windows-", "")} {k.Id}", r => r.Unread.Contains("the event log") ? "not read"
                     : Count(r.Events.Where(e => e.Id == k.Id && e.Category == c && e.Source.Equals(k.Name, StringComparison.OrdinalIgnoreCase)).Sum(e => e.Count)));
         }
+        // Only the lanes: the speed goes up and down with the card's work.
+        if (reports.Any(r => r.Cards.Count > 0))
+            Row("Graphics lanes", r => r.Cards.Count == 0 ? "-" : string.Join(", ", r.Cards.Select(c => $"x{c.Link.Lanes}" + (c.Link.Lanes < c.Link.MaxLanes ? $" of x{c.Link.MaxLanes}" : ""))));
         Row("Hottest processor", r => Hottest(r, "Cpu"));
         Row("Hottest disk", r => Hottest(r, "Storage"));
         Row("Hottest mainboard", r => Hottest(r, "Motherboard", "SuperIO", "EmbeddedController"));
@@ -153,7 +164,7 @@ public static class ReportText
             var machines = disk.Select(x => x.Report.Machine).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             b.AppendLine(Ic, $"  {disk[0].Disk.Model}{(machines.Count > 1 ? "  (the same disk in " + string.Join(" and ", machines) + ")" : "")}");
             foreach (var x in disk)
-                b.AppendLine(Ic, $"    {x.Report.Machine,-12} {When(x.Report.TakenAt)}  {x.Disk.Health}{(x.Disk.CountersRead ? ", " + Counters(x.Disk) : "")}");
+                b.AppendLine(Ic, $"    {x.Report.Machine,-12} {When(x.Report.TakenAt)}  {Disk(x.Disk, x.Disk.Health)}");
         }
         return b.ToString();
     }

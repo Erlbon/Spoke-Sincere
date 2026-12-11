@@ -32,7 +32,7 @@ public sealed record Board(string? Maker, string? Model, string? Friendly, strin
     public string? Title => (Friendly ?? Model) is { } name ? Hw.Join(" ", Maker, name) : Hw.Join(" ", BoardMaker, BoardProduct) ?? Maker;
 }
 
-public sealed record GraphicsCard(string? Name, string? Maker, double VramBytes, string? Driver, string? DriverDate, string? Mode, int Hz);
+public sealed record GraphicsCard(string? Name, string? Maker, double VramBytes, string? Driver, string? DriverDate, string? Mode, int Hz, PciLink? Link = null);
 
 public sealed record Display(string Name, int W, int H, bool Primary, Monitor? Screen = null, int Hz = 0);
 
@@ -214,7 +214,7 @@ public static partial class HardwareReader
 
     private static List<GraphicsCard> Cards() => Wmi("* FROM Win32_VideoController").Select(v => new GraphicsCard(Text(v, "Name"), Text(v, "AdapterCompatibility"),
         Number(v, "AdapterRAM") is < 0 and var r ? r + 4294967296.0 : Number(v, "AdapterRAM"), Text(v, "DriverVersion"), Date(v, "DriverDate")?.ToString("d MMM yyyy", Ic),
-        Number(v, "CurrentHorizontalResolution") is > 0 and var w ? $"{w:0} x {Number(v, "CurrentVerticalResolution"):0}" : null, (int)Number(v, "CurrentRefreshRate"))).ToList();
+        Number(v, "CurrentHorizontalResolution") is > 0 and var w ? $"{w:0} x {Number(v, "CurrentVerticalResolution"):0}" : null, (int)Number(v, "CurrentRefreshRate"), Text(v, "PNPDeviceID") is { } id ? PciLinks.Of(id) : null)).ToList();
 
     private static List<StorageDisk> Storage()
     {

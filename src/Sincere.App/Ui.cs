@@ -99,8 +99,35 @@ internal static class Icons
         return made.TryGetValue((kind, size, c.ToArgb()), out var i) ? i : made[(kind, size, c.ToArgb())] = Draw(kind, size, c);
     }
 
+    /// <summary>A disk's kind in a rounded box ("NVMe", "USB"), as Generalmajor's disk cards have it.</summary>
+    private static Bitmap Badge(string text, Color colour)
+    {
+        var bmp = new Bitmap(BadgeWidth, 22);
+        using var g = Graphics.FromImage(bmp);
+        (g.SmoothingMode, g.TextRenderingHint) = (SmoothingMode.AntiAlias, System.Drawing.Text.TextRenderingHint.AntiAliasGridFit);
+        var r = new RectangleF(1, 1, BadgeWidth - 2, 20);
+        using var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, 6, 6, 180, 90);
+        path.AddArc(r.Right - 6, r.Y, 6, 6, 270, 90);
+        path.AddArc(r.Right - 6, r.Bottom - 6, 6, 6, 0, 90);
+        path.AddArc(r.X, r.Bottom - 6, 6, 6, 90, 90);
+        path.CloseFigure();
+        using var pen = new Pen(colour, 1.5f);
+        g.DrawPath(pen, path);
+        using var f = new Font("Segoe UI", 9, FontStyle.Bold);
+        using var b = new SolidBrush(colour);
+        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(text, f, b, r, sf);
+        return bmp;
+    }
+
+    public const int BadgeWidth = 52;
+
+    public static bool IsBadge(string kind) => kind.StartsWith("badge:", StringComparison.Ordinal);
+
     private static Bitmap Draw(string kind, int size, Color colour)
     {
+        if (IsBadge(kind)) return Badge(kind["badge:".Length..], colour);
         var bmp = new Bitmap(size, size);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -297,7 +324,12 @@ internal sealed class Grid : Panel
             {
                 using (var b = new SolidBrush(Theme.SlateDark)) g.FillRectangle(b, 0, y, W, h);
                 var tx = 10;
-                if (r.Icon is not null) { g.DrawImage(Icons.Get(r.Icon, 16), 10, y + (h - 16) / 2); tx = 34; }
+                if (r.Icon is not null) 
+                {
+                    var i = Icons.Get(r.Icon, 16);
+                    g.DrawImage(i, 10, y + (h - i.Height) / 2, i.Width, i.Height);
+                    tx = i.Width + 18;
+                }
                 Write(g, r.Cells[0]?.Text, Theme.UiBold, new(tx, y, W - tx - 8, h), Theme.WhiteWarm, Left_);
                 y += h;
                 continue;
@@ -339,8 +371,9 @@ internal sealed class Grid : Panel
         if (cell.Bar is { } percent) { Bar(g, pen, x, y + (h - 9) / 2, Math.Max(40, w), percent, Theme.Amber); return; }
         if (c.Key && r.Icon is not null)
         {
-            g.DrawImage(Icons.Get(r.Icon, 17), x, y + (cell.Sub is not null ? 8 : (h - 17) / 2));
-            (x, w) = (x + 26, w - 26);
+            var image = Icons.Get(r.Icon, 17);
+            g.DrawImage(image, x, y + (cell.Sub is not null ? 8 : (h - image.Height) / 2), image.Width, image.Height);
+            (x, w) = (x + image.Width + 9, w - image.Width - 9);
         }
         var flags = c.Right ? Right_ : Left_;
         if (cell.Wrap)

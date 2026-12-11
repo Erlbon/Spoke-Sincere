@@ -28,6 +28,7 @@ public sealed record CheckReport
     public IReadOnlyList<EventGroup> Events { get; init; } = [];
     public IReadOnlyList<CrashDump> Dumps { get; init; } = [];
     public IReadOnlyList<DiskHealth> Disks { get; init; } = [];
+    public IReadOnlyList<CardLink> Cards { get; init; } = [];
     public IReadOnlyList<SensorReading> Sensors { get; init; } = [];
 
     /// <summary>What the reader should know about this check, in plain words.</summary>
@@ -89,9 +90,27 @@ public sealed record DiskHealth
     public long? WriteErrors { get; init; }
     public long? WriteErrorsUncorrected { get; init; }
 
+    /// <summary>The PCI Express connection of an NVMe disk; null for others, and in checks from before 0.1.0.1.</summary>
+    public PciLink? Link { get; init; }
+
+    /// <summary>The latest disk test, when one was run.</summary>
+    public DiskTestResult? Test { get; init; }
+
+    /// <summary>The kind of disk in one word, as Generalmajor's badges have it.</summary>
+    public string Badge => (Bus, Media) switch
+    {
+        ("NVMe", _) => "NVMe",
+        ("USB", _) => "USB",
+        ("SD" or "MMC", _) => "SD",
+        ("File Backed Virtual" or "File" or "Virtual", _) => "VHD",
+        (_, "HDD") => "HDD",
+        (_, "SSD") => "SSD",
+        _ => "Disk",
+    };
+
     public bool IsConcern =>
         !Health.Equals("Healthy", StringComparison.OrdinalIgnoreCase)
-        || ReadErrorsUncorrected > 0 || WriteErrorsUncorrected > 0;
+        || ReadErrorsUncorrected > 0 || WriteErrorsUncorrected > 0 || Test is { Failed: true };
 }
 
 /// <summary>One sensor, now. Kind is LibreHardwareMonitor's sensor type (Temperature, Fan, Voltage, ...).</summary>

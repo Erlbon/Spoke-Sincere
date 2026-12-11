@@ -59,6 +59,7 @@ public static class HealthCheck
             Events = events,
             Dumps = dumps,
             Disks = disks,
+            Cards = PciLinks.Cards(),
             Sensors = readings,
             Notes = notes,
             Unread = unread,
