@@ -63,7 +63,7 @@ internal sealed partial class MainForm
                 { Click = () => { Toggle(t); p.Update_!(); } }).ToList();
             if (rows.Count == 0) rows.Add(new(answered ? "No sensor of this kind can be read here." : "Starting the sensors ...") { Note = true });
             var logging = hub.IsLogging;
-            (start.Enabled, start.Amber, end.Enabled, end.Amber) = (!logging, !logging, logging, logging);
+            (start.Enabled, start.Amber, end.Enabled, end.Loud) = (!logging, !logging, logging, logging);
             if (p.Status!.Text != logWords) p.Say(logWords, logColour());
             graph.Invalidate();
             g.Set(rows);

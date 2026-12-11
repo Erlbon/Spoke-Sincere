@@ -458,6 +458,20 @@ internal sealed class RoundButton : Button
         }
     }
 
+    /// <summary>Filled in the theme's red, for a button that stops what is running: it must be found at a glance.</summary>
+    public bool Loud
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            (Font, BackColor, ForeColor) = value ? (Theme.UiBold, Theme.Bad, Theme.IsLight ? Color.White : Theme.SlateDark) : (Theme.Ui, Theme.SlateRise, Theme.Text);
+            (FlatAppearance.MouseOverBackColor, FlatAppearance.MouseDownBackColor) = value ? (ControlPaint.Light(Theme.Bad, 0.3f), ControlPaint.Dark(Theme.Bad, 0.05f)) : (Theme.SlateSel, Theme.SlateDark);
+            Invalidate();
+        }
+    }
+
     internal static GraphicsPath Round(float x, float y, float w, float h)
     {
         var p = new GraphicsPath();
@@ -486,7 +500,7 @@ internal sealed class RoundButton : Button
         var g = e.Graphics;
         if (!Enabled) { PaintOff(g); return; }
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var pen = new Pen(Focused && base.ShowFocusCues ? Theme.Text : Amber ? Theme.Amber : Theme.Line, 1);
+        using var pen = new Pen(Focused && base.ShowFocusCues ? Theme.Text : Loud ? Theme.Bad : Amber ? Theme.Amber : Theme.Line, 1);
         using var path = Round(0.5f, 0.5f, Width - 1, Height - 1);
         g.DrawPath(pen, path);
     }
