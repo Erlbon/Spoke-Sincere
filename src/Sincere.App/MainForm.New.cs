@@ -212,9 +212,9 @@ internal sealed partial class MainForm
             ];
             events.Set(rows.Count > 0 ? rows : [new(noEvents ? "The event log could not be read." : "No hardware events in this time.") { Note = true }]);
 
-            disks.Set(r.Unread.Contains("the disks") ? [new("The disks could not be read.") { Note = true }] : r.Disks.Select((d, i) => new Row(d.Model,
-                new Cell($"{Hw.Health(d.Health)}, {ReportText.Size(d.Size)} {d.Bus}", d.IsConcern ? d.Health == "Warning" ? Theme.Warn : Theme.Bad : Theme.Good,
-                    d.CountersRead ? ReportText.Counters(d) : "Temperature, wear, errors and hours need administrator")) { H = 48, Icon = i == 0 ? "storage" : null }).ToList());
+            disks.Set(r.Unread.Contains("the disks") ? [new("The disks could not be read.") { Note = true }] : r.Disks.Select(d => new Row(d.Model,
+                new Cell($"{Hw.Health(d.Health)}, {ReportText.Size(d.Size)} {d.Bus}{(d.Link is { } l ? ", " + l.Short : "")}{(d.Test is { } t ? "\n" + t.Words : "")}", d.IsConcern ? d.Health == "Warning" ? Theme.Warn : Theme.Bad : Theme.Good,
+                    d.CountersRead ? ReportText.Counters(d) : "Temperature, wear, errors and hours need administrator", Wrap: true)) { H = 48, Base = 48, Icon = "badge:" + d.Badge }).ToList());
             p.Arrange();
         };
     }
@@ -228,7 +228,7 @@ internal sealed partial class MainForm
         {
             var now = DateTime.Now;
             var days = checkDays;
-            report = await Task.Run(() => HealthCheck.Run(new(now.AddDays(-days), now), hub.ReadNow));
+            report = WithTests(await Task.Run(() => HealthCheck.Run(new(now.AddDays(-days), now), hub.ReadNow)));
         }
         catch (Exception e) when (e is not OutOfMemoryException) { checkProblem = "The check failed: " + e.Message; }
         checking = false;
@@ -282,8 +282,8 @@ internal sealed partial class MainForm
             foreach (var disk in ReportText.SameDisks(reports))
             {
                 var machines = disk.Select(x => x.Report.Machine).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                list.Add(new(disk[0].Disk.Model + (machines.Count > 1 ? "  (the same disk in " + string.Join(" and ", machines) + ")" : "")) { Group = true, Icon = "storage" });
-                list.AddRange(disk.Select(x => new Row(x.Report.Machine + "  " + ReportText.When(x.Report.TakenAt), new Cell(Hw.Health(x.Disk.Health) + (x.Disk.CountersRead ? ", " + ReportText.Counters(x.Disk) : ""),
+                list.Add(new(disk[0].Disk.Model + (machines.Count > 1 ? "  (the same disk in " + string.Join(" and ", machines) + ")" : "")) { Group = true, Icon = "badge:" + disk[0].Disk.Badge });
+                list.AddRange(disk.Select(x => new Row(x.Report.Machine + "  " + ReportText.When(x.Report.TakenAt), new Cell(ReportText.Disk(x.Disk, Hw.Health(x.Disk.Health)),
                     x.Disk.IsConcern ? Theme.Bad : Theme.Text, Wrap: true))));
             }
             disks.Set(list);

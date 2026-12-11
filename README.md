@@ -36,6 +36,12 @@ What `check` looks for, matched on source, id and level together:
 
 A saved check holds the PC's name and its disks' serial numbers (that is how `compare` recognises a disk moved from one PC to another).
 
+## The disk test
+
+On the Storage page, in an administrator window. It reads a whole disk, past Windows' cache, and shows read errors, answers over a second, the speed across the disk, its temperature, and what Windows logged meanwhile. The disk is opened for reading only, so the test cannot change it. It stops by itself when the disk disappears, after 50 read errors, or when it gets too hot (85 C; 65 C for a hard disk).
+
+To find a bad M.2 slot: test the same disk in each slot, save a check after each test, and put them side by side in Compare. The check also holds each NVMe disk's PCI Express connection, such as "PCIe 3.0 x2 of x4". Windows tells what the disk can do, not what the slot can.
+
 ## Build
 
 ```powershell
