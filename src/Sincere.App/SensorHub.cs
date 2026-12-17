@@ -13,16 +13,16 @@ public sealed class SensorHub : IDisposable
     private SensorReader? reader;
     private SensorLog? log;
     private Task loop = Task.CompletedTask;
-    private volatile int every = 2000;
-
-    public TimeSpan Every { set => every = (int)value.TotalMilliseconds; }
+    private const int EveryMs = 2000;
+    private volatile bool logging;
 
     /// <summary>All three come on the background thread.</summary>
     public event Action<DateTime, IReadOnlyList<SensorReading>>? Arrived;
     public event Action<string>? Failed;
     public event Action<string>? LogStopped;
 
-    public bool IsLogging { get { lock (gate) return log is not null; } }
+    /// <summary>Without the lock: the window asks this on every tick, and a slow sensor read holds the lock.</summary>
+    public bool IsLogging => logging;
 
     public void Start() => loop = Task.Run(async () =>
     {
@@ -37,11 +37,11 @@ public sealed class SensorHub : IDisposable
                 {
                     readings = Read();
                     try { log?.Write(now, readings); }
-                    catch (IOException e) { problem = e.Message; log?.Dispose(); log = null; }
+                    catch (IOException e) { problem = e.Message; log?.Dispose(); log = null; logging = false; }
                 }
                 if (problem is not null) LogStopped?.Invoke(problem);
                 Arrived?.Invoke(now, readings);
-                await Task.Delay(every, stop.Token);
+                await Task.Delay(EveryMs, stop.Token);
             }
         }
         catch (OperationCanceledException) { }
@@ -60,14 +60,16 @@ public sealed class SensorHub : IDisposable
             var first = Read();
             log?.Dispose();
             log = null;
+            logging = false;
             log = new SensorLog(path, first);
+            logging = true;
             log.Write(DateTime.Now, first);
         }
     }
 
     public void StopLog()
     {
-        lock (gate) { log?.Dispose(); log = null; }
+        lock (gate) { log?.Dispose(); log = null; logging = false; }
     }
 
     private IReadOnlyList<SensorReading> Read() => (reader ??= new SensorReader()).Read();
