@@ -25,8 +25,7 @@ internal static class Theme
         [RodaTheme.MetalDark] = new(0x2C3036, 0x24282D, 0x3A3F46, 0x4A5058, 0x5D636C, 0x8FB4DE, 0xE8EAEE, 0xE8EAEE, 0xA9AFB8, 0x7A828D, 0x7FB98A, 0xE8A33D, 0xE58B7F),
     };
 
-    private static readonly string settings = Environment.GetEnvironmentVariable("SINCERE_RODA_SETTINGS") is { Length: > 0 } test ? test
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roda", "settings.json");
+    private static readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roda", "settings.json");
 
     private static DateTime readAt;
 

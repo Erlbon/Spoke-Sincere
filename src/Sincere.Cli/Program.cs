@@ -20,7 +20,7 @@ catch (UsageException e)
     Console.Error.WriteLine(e.Message + " Type 'sincere help' for the commands.");
     return 2;
 }
-catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+catch (Exception e) when (e is not OutOfMemoryException)
 {
     Console.Error.WriteLine(e.Message);
     return 10;
@@ -42,7 +42,7 @@ static int Check(Options options)
         Console.WriteLine();
         Console.WriteLine("Saved: " + Path.GetFullPath(path));
     }
-    return report.HasFindings ? 1 : report.Unread.Count > 0 ? 10 : 0;
+    return CommandLine.ExitCode(report);
 }
 
 static int Compare(Options options)

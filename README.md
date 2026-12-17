@@ -39,7 +39,7 @@ A saved check holds the PC's name and its disks' serial numbers (that is how `co
 
 ## The disk test
 
-On the Storage page, in an administrator window. It reads a whole disk, past Windows' cache, and shows read errors, answers over a second, the speed across the disk, its temperature, and what Windows logged meanwhile. The disk is opened for reading only, so the test cannot change it. It stops by itself when the disk disappears, after 50 read errors, or when it gets too hot (85 C; 65 C for a hard disk).
+On the Storage page, in an administrator window. It reads a whole disk, past Windows' cache, and shows read errors, answers over a second, the speed across the disk, its temperature, and what Windows logged meanwhile. The disk is opened for reading only, so the test cannot change it. It stops by itself when the disk disappears, after 50 read errors, or when it gets too hot (85 C; 65 C for a hard disk). The heat limit works only when the disk's own sensor is found: with two disks of one model, or no sensor access, it is off, and the test says so while it runs. The Repeat button makes the test read the disk again and again; it then stops only for these reasons, or when you press Stop.
 
 To find a bad M.2 slot: test the same disk in each slot, save a check after each test, and put them side by side in Compare. The check also holds each NVMe disk's PCI Express connection, such as "PCIe 3.0 x2 of x4". Windows tells what the disk can do, not what the slot can.
 

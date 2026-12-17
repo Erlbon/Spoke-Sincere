@@ -41,6 +41,8 @@ public static class CommandLine
                    10 something could not be read.
         """;
 
+    public static int ExitCode(CheckReport report) => report.HasFindings ? 1 : report.Unread.Count > 0 ? 10 : 0;
+
     private static readonly Dictionary<string, string[]> Allowed = new()
     {
         ["check"] = ["--days", "--hours", "--since", "--until", "--json", "--no-sensors"],

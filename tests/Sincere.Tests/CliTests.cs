@@ -90,6 +90,29 @@ public class OutputTests
     }
 }
 
+public class ExitCodeTests
+{
+    [Fact]
+    public void Findings_win_over_an_unread_part_and_an_unread_part_is_not_clean()
+    {
+        var clean = Samples.Report("A");
+        var disk = new DiskHealth { Model = "X", Health = "Warning" };
+        Assert.Equal(0, CommandLine.ExitCode(clean));
+        Assert.Equal(10, CommandLine.ExitCode(clean with { Unread = ["the disks"] }));
+        Assert.Equal(1, CommandLine.ExitCode(clean with { Disks = [disk] }));
+        Assert.Equal(1, CommandLine.ExitCode(clean with { Disks = [disk], Unread = ["the disks"] }));
+    }
+
+    [Fact]
+    public void A_part_that_throws_becomes_a_note_and_the_rest_still_comes_out()
+    {
+        var report = HealthCheck.Run(new(DateTime.Now.AddHours(-1), DateTime.Now), () => throw new InvalidOperationException("no driver"));
+        Assert.Contains("the sensors", report.Unread);
+        Assert.Contains(report.Notes, n => n.Contains("Could not read the sensors: no driver"));
+        Assert.Equal(Environment.MachineName, report.Machine);
+    }
+}
+
 public class DiskTextTests
 {
     // ERBO3B, 10 Dec 2026: the Samsung tells Windows 0 degrees, and only Windows knows the Intel's 60.
