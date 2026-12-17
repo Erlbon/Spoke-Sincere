@@ -164,7 +164,7 @@ internal sealed partial class MainForm
                 new("Read errors", Number(t.Errors)),
                 new("Slow answers", t.Slow == 0 ? new Cell("None over 1 second", Theme.Good) : new Cell($"{t.Slow} over 1 second", Theme.Warn)),
                 new("Errors in Windows", testEvents is { } n ? Number(n) : new Cell("-", Theme.TextDim)),
-                new("Hottest", testPeak is { } c ? new Cell(Hw.Temp(c), Theme.Temp("storage", c)) : new Cell("Not available", Theme.TextDim)),
+                new("Hottest", testPeak is { } c ? new Cell(Hw.Temp(c), Theme.Temp("storage", c)) : testRunning ? new Cell("No temperature sensor for this disk: the heat limit is off", Theme.Warn) : new Cell("Not available", Theme.TextDim)),
             ]);
             testCard.Graph.Invalidate();
         }
