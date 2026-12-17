@@ -289,5 +289,16 @@ public class HardwareTests
     }
 
     [Fact]
+    public void A_db_with_only_the_2023_certificates_starts_no_2011_stick()
+    {
+        FirmwareCertificate Cert(string key) => new(key, key, null, null, false);
+        var verdict = new SecureBootCheck { Read = true, On = true, Db = [Cert("win2023"), Cert("uefi2023")] }.Verdict().ToDictionary(v => v.Label, v => v.Starts);
+        Assert.Equal(false, verdict["Windows, signing 2011"]);
+        Assert.Equal(true, verdict["Windows, signing 2023"]);
+        Assert.Equal(true, verdict["Linux stick"]);
+        Assert.Equal(true, verdict["A stick built by Ianitor"]);
+    }
+
+    [Fact]
     public void The_build_date_is_known() => Assert.Matches(@"^\d{1,2} [A-Z][a-z]{2} 20\d\d$", Feedback.BuildDate);
 }
