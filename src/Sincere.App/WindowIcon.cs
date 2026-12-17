@@ -9,9 +9,7 @@ namespace Sincere.App;
 /// </summary>
 internal sealed class WindowIcon
 {
-    // The variable lets a test use a key of its own in place of the user's.
-    private static readonly string key = Environment.GetEnvironmentVariable("SINCERE_WINDOWS_COLOURS") is { Length: > 0 } test ? test
-        : @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    private const string key = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
     private static readonly Icon dark = Load("Sincere.ico"), light = Load("Sincere-light.ico");
 
