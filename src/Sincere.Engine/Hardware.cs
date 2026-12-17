@@ -116,7 +116,7 @@ public static partial class HardwareReader
     {
         var list = new List<FoundWindows>();
         var system = Path.GetPathRoot(Environment.SystemDirectory);
-        foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.Name[0] != 'X'))
+        foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && (d.Name[0] != 'X' || !InPe())))
         {
             var kernel = Path.Combine(d.Name, @"Windows\System32\ntoskrnl.exe");
             if (!File.Exists(kernel)) continue;
@@ -236,7 +236,7 @@ public static partial class HardwareReader
     {
         IReadOnlyList<DiskHealth> disks;
         try { disks = DiskReader.Read(); }
-        catch (Exception e) when (e is InvalidOperationException or TimeoutException or System.Text.Json.JsonException) { return []; }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception or IOException) { return []; }
         var letters = Wmi("DiskNumber, DriveLetter FROM MSFT_Partition", @"root\Microsoft\Windows\Storage")
             .Where(p => p["DriveLetter"] is char c && char.IsAsciiLetter(c)).ToLookup(p => Number(p, "DiskNumber").ToString(Ic), p => p["DriveLetter"] + ":");
         return disks.Select(d =>
@@ -395,7 +395,7 @@ public static partial class HardwareReader
         {
             try
             {
-                if (!d.IsReady || d.DriveType is not (DriveType.Fixed or DriveType.Removable) || d.Name[0] == 'X' || d.TotalSize < 1L << 30) continue;
+                if (!d.IsReady || d.DriveType is not (DriveType.Fixed or DriveType.Removable) || d.Name[0] == 'X' && InPe() || d.TotalSize < 1L << 30) continue;
                 list.Add(new(d.Name[..2], d.TotalSize, d.AvailableFreeSpace, IsStick(d.Name[..2])));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -470,7 +470,7 @@ public sealed class CpuCounters : IDisposable
 /// <summary>Bytes per second: now, and the fastest since the program started.</summary>
 public sealed record NetworkUse(double Down, double Up, double MaxDown, double MaxUp);
 
-/// <summary>Bytes per second over the connected adapters, between two calls.</summary>
+/// <summary>Bytes per second over the physical adapters that are up now (not as they were at the last full read), between two calls.</summary>
 public sealed class NetworkRates
 {
     private (double Down, double Up, long At, int Seen)? last;
@@ -478,12 +478,12 @@ public sealed class NetworkRates
 
     public NetworkUse? Read(IEnumerable<NetworkCard> cards)
     {
-        var macs = cards.Where(c => c.Connected && c.Mac is not null).Select(c => c.Mac!.Replace(":", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var macs = cards.Where(c => c.Mac is not null).Select(c => c.Mac!.Replace(":", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         double down = 0, up = 0;
         var seen = 0;
         try
         {
-            foreach (var n in NetworkInterface.GetAllNetworkInterfaces().Where(n => macs.Contains(n.GetPhysicalAddress().ToString())))
+            foreach (var n in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && macs.Contains(n.GetPhysicalAddress().ToString())))
             {
                 var s = n.GetIPStatistics();
                 down += s.BytesReceived;
