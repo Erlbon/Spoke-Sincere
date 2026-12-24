@@ -289,6 +289,28 @@ public class SaveTests : IDisposable
     }
 
     [Fact]
+    public void A_text_replaces_an_older_one_and_leaves_nothing_else()
+    {
+        var path = Path.Combine(dir, "hardware.txt");
+        ReportFile.SaveText(path, "a longer old report");
+        ReportFile.SaveText(path, "blåbær");
+        Assert.Equal("blåbær", File.ReadAllText(path));
+        Assert.Equal([path], Directory.GetFiles(dir));
+    }
+
+    [Fact]
+    public void A_text_that_cannot_be_saved_leaves_the_older_one()
+    {
+        // Another program holds the file, so Windows does not replace it. Nothing half-done stays behind.
+        var path = Path.Combine(dir, "hardware.txt");
+        File.WriteAllText(path, "old");
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            if (OperatingSystem.IsWindows()) Assert.ThrowsAny<Exception>(() => ReportFile.SaveText(path, "new"));
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal([path], Directory.GetFiles(dir));
+    }
+
+    [Fact]
     public void A_check_that_cannot_be_saved_leaves_the_older_one()
     {
         var path = Path.Combine(dir, "pc.json");
