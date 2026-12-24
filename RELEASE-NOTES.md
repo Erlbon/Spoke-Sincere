@@ -1,12 +1,12 @@
-New in 0.1.0.1:
+New in 0.1.0.2:
 
-- **About page:** what the name means, the version and build date, the licence, and the parts Sincere is built with.
-- **Light and dark icon:** the window's icon follows Windows' own light or dark setting.
-- **Send feedback:** opens a new issue on Sincere's GitHub page with your hardware filled in. You read it and send it yourself. The PC's name, serial numbers and addresses are left out.
-- **Link speed:** the PCI Express connection of each NVMe disk and graphics card, such as "PCIe 3.0 x2 of x4". Saved with the health check, and shown in Compare.
-- **Disk test:** reads a whole disk, changing nothing, and shows read errors, slow answers, speed and temperature. It needs administrator.
-- **Disk badges:** NVMe, SSD, HDD, USB, as in Generalmajor.
-- **Summary:** a temperature for each disk, how full the graphics memory is, and bars for the fans and the network, with the fastest network speed seen.
-- **Setup:** `SincereSetup` installs Sincere for you alone, without administrator, with a Start menu entry and an uninstaller.
+- **Stress test:** Sincere asks before it starts. If it cannot read a CPU temperature, it says that the test cannot stop by itself on heat.
+- **Disk test:** Sincere says so when a disk has no temperature sensor, because the heat limit is then off.
+- **`sincere check --json`:** if the file exists, it is replaced only when the new one is complete.
+- **Blocked PowerShell:** if Windows blocks PowerShell, Sincere still shows the rest of the hardware.
+- **Network speed** counts only the adapters that are connected now.
+- **Drive X** is hidden only on a rescue stick (Windows PE).
+- **Command line:** each failure ends with exit code 10.
+- The user guide is new, in short pages.
 
 Download and run `SincereSetup`, or unpack the zip and run `SincereWindow.exe`. It needs 64-bit Windows 10 or 11. The files are not signed yet, so Windows may warn the first time you start them.

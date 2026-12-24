@@ -50,11 +50,11 @@ About and the light and dark icons are the model for every new Spoke. See [What 
 ## Make a release
 
 1. Set the version in `Directory.Build.props`.
-2. Write `RELEASE-NOTES.md`.
-3. Push the commit.
-4. Push the tag `v<version>`.
+2. Write the release notes in `RELEASE-NOTES.md`, and name the version there.
+3. Open a pull request. GitHub tests, packs and starts the program on Windows.
+4. Merge it. GitHub does the same again and then publishes the release. If a test fails, it publishes nothing.
 
-GitHub then builds the release with `pack.ps1`. It publishes the setup and the zip with their `SHA256SUMS`.
+GitHub builds the release with `pack.ps1`. It publishes the setup and the zip with their `SHA256SUMS`.
 
 ## Where it comes from
 

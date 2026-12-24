@@ -1,4 +1,4 @@
-; Sincere's setup. pack.ps1 compiles it: makensis /DVERSION=0.1.0.1 /DVERSION4=0.1.0.1 /DSRCDIR=<files> /DOUTFILE=<exe>
+; Sincere's setup. pack.ps1 compiles it: makensis /DVERSION=0.1.0.2 /DVERSION4=0.1.0.2 /DSRCDIR=<files> /DOUTFILE=<exe>
 ;
 ; For one user, without administrator rights, as Roda's own setup. The folder and the record in the registry are the
 ; ones Roda's Spoke manager looks for (roadmap 2625B, 2673A): it then shows Sincere as "Installed by its own setup".
