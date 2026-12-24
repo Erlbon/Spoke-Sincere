@@ -38,7 +38,7 @@ static int Check(Options options)
     Console.Write(ReportText.Report(report));
     if (options.JsonFile is { } path)
     {
-        File.WriteAllText(path, ReportFile.ToJson(report));
+        ReportFile.Save(path, report);
         Console.WriteLine();
         Console.WriteLine("Saved: " + Path.GetFullPath(path));
     }

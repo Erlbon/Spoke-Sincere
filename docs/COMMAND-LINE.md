@@ -15,8 +15,10 @@ The setup puts it in the folder `%LOCALAPPDATA%\Programs\Spoke-Sincere`. Open a 
 `.\sincere.exe help` shows all the options.
 
 > [!WARNING]
-> Give `--json` a new file name. If the file exists, `sincere check` writes over it without a question. The old file does not
-> go to the Recycle Bin, so you cannot get it back.
+> Give `--json` a new file name to keep an older check. If the file exists, `sincere check` replaces it without a question, so
+> that scripts can use the same name again. The old file does not go to the Recycle Bin, so you cannot get it back.
+
+`sincere check` replaces the old file only when the new one is complete. If the new file cannot be saved, the old one stays.
 
 ## check
 

@@ -10,7 +10,7 @@ internal sealed partial class MainForm
     private readonly List<double> stressLine = [];
     private double? stressPeak, stressClock;
     private int throttles, hotThrottles;
-    private bool wasHeld, stressed;
+    private bool wasHeld, stressed, stressAsking;
     private string stressResult = "", stressWords = $"Idle. When you start it, it loads all {Environment.ProcessorCount} threads at once and makes the CPU hot. Save your work first.";
     private Func<Color> stressColour = () => Theme.TextDim;
     private StressCard card = null!;
@@ -103,9 +103,17 @@ internal sealed partial class MainForm
 
     private double? CpuNow() => Hw.Hottest(groups, "cpu") ?? zones.Select(z => (double?)z.Celsius).Max();
 
-    private void StartStress()
+    private async void StartStress()
     {
-        if (sample || stress is not null) return;
+        if (sample || stress is not null || stressAsking) return;
+        stressAsking = true;
+        try
+        {
+            // The thermal zones are read only on this page: look now, so that the question is right about the heat limit.
+            if (CpuNow() is null) zones = await Task.Run(HardwareReader.ThermalZones);
+            if (IsDisposed || MessageBox.Show(this, StressTest.Question(CpuNow()), "CPU stress test", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        }
+        finally { stressAsking = false; }
         stressLine.Clear();
         (stressPeak, stressClock, throttles, hotThrottles, wasHeld, stressed, stressResult) = (null, null, 0, 0, false, true, "");
         stress = new();
@@ -162,7 +170,7 @@ internal sealed partial class MainForm
             if (limit < 100 && !wasHeld) { throttles++; if (now >= 90) hotThrottles++; }
             wasHeld = limit < 100;
         }
-        stressWords = $"Running on {running.Threads} threads, {(running.Elapsed.TotalSeconds < 60 ? $"{running.Elapsed.Seconds} second{Hw.S(running.Elapsed.Seconds)}" : Span(running.Elapsed))}. It stops by itself after 10 minutes or at 100 C.";
+        stressWords = $"Running on {running.Threads} threads, {(running.Elapsed.TotalSeconds < 60 ? $"{running.Elapsed.Seconds} second{Hw.S(running.Elapsed.Seconds)}" : Span(running.Elapsed))}. It stops by itself after 10 minutes{(now is null ? ", but not when it is too hot: there is no CPU temperature" : " or at 100 C")}.";
         if (StressTest.LimitReached(running.Elapsed, now) is { } why) StopStress(why);
     }
 

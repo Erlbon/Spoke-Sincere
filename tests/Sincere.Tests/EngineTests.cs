@@ -273,6 +273,34 @@ public class ReportFileTests
         Assert.Throws<JsonException>(() => ReportFile.FromJson(ReportFile.ToJson(Samples.Report("X") with { Schema = 99 })));
 }
 
+public class SaveTests : IDisposable
+{
+    private readonly string dir = Directory.CreateTempSubdirectory("sincere-test").FullName;
+    public void Dispose() => Directory.Delete(dir, true);
+
+    [Fact]
+    public void A_saved_check_replaces_an_older_one_and_leaves_nothing_else()
+    {
+        var path = Path.Combine(dir, "pc.json");
+        ReportFile.Save(path, Samples.Report("OLD"));
+        ReportFile.Save(path, Samples.Report("NEW"));
+        Assert.Equal("NEW", ReportFile.FromJson(File.ReadAllText(path)).Machine);
+        Assert.Equal([path], Directory.GetFiles(dir));
+    }
+
+    [Fact]
+    public void A_check_that_cannot_be_saved_leaves_the_older_one()
+    {
+        var path = Path.Combine(dir, "pc.json");
+        File.WriteAllText(path, "old");
+        // A number that JSON cannot hold: the save fails on the way.
+        var bad = Samples.Report("NEW") with { Sensors = [new("1", "CPU", "Cpu", "Core", "Temperature", double.NaN)] };
+        Assert.ThrowsAny<Exception>(() => ReportFile.Save(path, bad));
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal([path], Directory.GetFiles(dir));
+    }
+}
+
 internal static class Samples
 {
     public static CheckReport Report(string machine, double hours = 168) => new()

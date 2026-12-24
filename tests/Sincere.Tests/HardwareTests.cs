@@ -269,6 +269,15 @@ public class HardwareTests
     }
 
     [Fact]
+    public void The_stress_question_says_when_heat_cannot_stop_the_test()
+    {
+        Assert.Contains("cannot stop by itself when the CPU is too hot", StressTest.Question(null));
+        Assert.DoesNotContain("100 C", StressTest.Question(null));
+        Assert.Contains("when the CPU reaches 100 C", StressTest.Question(45));
+        Assert.DoesNotContain("WARNING", StressTest.Question(45));
+    }
+
+    [Fact]
     public void A_signature_list_is_read_entry_by_entry()
     {
         // One SHA-256 list with two entries: the type, the sizes, then an owner and a hash for each.

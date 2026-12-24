@@ -530,6 +530,13 @@ public sealed class StressTest : IDisposable
             for (var j = 0; j < 200000; j++) x += Math.Sqrt(j + x % 7);
     }
 
+    /// <summary>The question before the test. Without a CPU temperature it says that heat does not stop the test.</summary>
+    public static string Question(double? celsius) =>
+        $"Start the CPU stress test?\r\n\r\nIt loads all {Environment.ProcessorCount} threads of the CPU and makes it hot. A PC that is too hot or has a failing part can stop, freeze or crash. Save your work in other programs first.\r\n\r\n"
+        + (celsius is null
+            ? $"WARNING: Sincere cannot read a CPU temperature now, so the test cannot stop by itself when the CPU is too hot. It stops only after {MaxSeconds / 60} minutes, or when you press Stop. Stay near the PC."
+            : $"It stops by itself after {MaxSeconds / 60} minutes, or when the CPU reaches {MaxCelsius} C. You can press Stop at any time.");
+
     /// <summary>Why the test must stop now, or null while it may go on.</summary>
     public static string? LimitReached(TimeSpan elapsed, double? celsius) =>
         celsius >= MaxCelsius ? string.Create(CultureInfo.InvariantCulture, $"The stress test stopped itself: the CPU reached {celsius:0} C. Let it cool down and check the cooler and fan.")
