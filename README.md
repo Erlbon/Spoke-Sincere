@@ -1,70 +1,105 @@
 # Spoke-Sincere
 
-The hardware engine for [Roda](https://github.com/Erlbon/Roda): it reads a PC's sensors, disk health, crash dumps and hardware events. It only reads; it changes nothing. It uses the internet for one thing: the Network page asks ipinfo.io for the outside address and its place, when you open that page or refresh. Saved reports leave these out. Like every Roda Spoke, it has a repository and a licence of its own: Apache 2.0.
+Spoke-Sincere shows what is in your PC and how it is doing: temperatures, fans, disk health, crashes and hardware errors. It
+can also test a disk and put the processor under full load. It works alone or with [Roda](https://github.com/Erlbon/Roda).
 
-Sincere reads, and Spoke-Vigil judges (Roda's roadmap, 2506A): Sincere says what is there, not what is wrong with the PC.
+*Sincere* comes from the Latin *sincerus*. The program tells you what is there. It does not say what is wrong with your PC.
 
-- `SincereWindow.exe` is the window: Ianitor's Hardware window, with four pages more: Sensor graph, Health check, Compare and About.
-- `SincereSetup` installs both programs for one user, without administrator, in `%LOCALAPPDATA%\Programs\Spoke-Sincere`, with a Start menu entry and an uninstaller. It records itself in `HKCU\Software\Spokes\Sincere`, where Roda's Spoke manager looks.
-- `Sincere.Engine` is a .NET 10 library.
-- `sincere.exe` is a self-contained command line. Copy either file to any 64-bit Windows 10 or 11 PC; neither needs .NET there.
+Sincere only reads. It changes no settings and nothing on your disks. The files it makes are the reports, checks and logs
+that you save.
 
-## Use
+## Download
 
-```powershell
-sincere check --days 7 --json erbo2.json         # in an administrator window
-sincere compare erbo3b.json erbo2.json           # two PCs, or one PC before and after
-sincere sensors --log stress.csv --every 1       # during a stress test; Ctrl+C stops
-```
+1. Open the [latest release](https://github.com/Erlbon/Spoke-Sincere/releases/latest).
+2. Download the file `SincereSetup-<version>.exe` and open it.
+3. If Windows warns about an unknown publisher, make sure that the file came from the page in step 1. The files are not
+   signed.
+4. Start Sincere from the Start menu.
 
-`sincere help` lists every option. Exit codes: 0 nothing found, 1 something to look at, 2 wrong command, 10 something could not be read.
+The setup installs Sincere for you alone, without administrator rights. If you do not want a setup, download
+`Spoke-Sincere-<version>-win-x64.zip` and extract it to a folder. The file `SHA256SUMS` has the checksums.
 
-What `check` looks for, matched on source, id and level together:
+To remove Sincere, use the list of installed apps in Windows. The files that you saved stay.
 
-| Group | Events in the System log |
+## What it can do
+
+| Page | What it shows or does |
 |---|---|
-| Unexpected shutdowns | EventLog 6008, Kernel-Power 41 (with its stop code, or "no stop code") |
-| Blue screens | WER-SystemErrorReporting 1001; dumps in `C:\Windows\Minidump` and `MEMORY.DMP` |
-| Hardware errors | WHEA-Logger, warnings and errors |
-| Disk errors | disk 7, 11, 51, 153, 154, 157; stornvme, storahci and other storage drivers 11, 129 |
-| File system errors | Ntfs 50, 55, 98, 134, 136, 137, 140, warnings and errors |
+| **Summary**, **Processor**, **Memory**, **Motherboard**, **Graphics** | The parts of the PC |
+| **Secure Boot** | Which start-up keys the PC has, and which USB sticks can start it |
+| **Storage** | The disks and their health, and the [disk test](docs/TESTS.md#test-a-disk) |
+| **Network** | The network adapters, and your address as the internet sees it |
+| **Sensors and stress** | Live temperatures, fans and voltages, and the [CPU stress test](docs/TESTS.md#test-the-processor) |
+| **Sensor graph** | A sensor over time, and a log of all the sensors |
+| **Health check** | Crashes, blue screens, hardware errors and disk errors |
+| **Compare** | Two or more saved checks side by side |
 
-**Administrator window.** Without one you still get events and each disk's model and health, but not disk temperature, wear, errors and hours, nor most sensors. The report says so.
+`sincere.exe` does the health check, the comparison and the sensor log in a terminal. See
+[The command line](docs/COMMAND-LINE.md).
 
-**Processor and mainboard sensors** also need the [PawnIO](https://pawnio.eu) driver. Sincere never installs it. Without it, LibreHardwareMonitor gives made-up processor values (0 degrees, 1.55 volts); Sincere leaves those out.
+## What you need
 
-**The stress log** is forced onto the disk line by line, so it survives a crash of the PC under test. Put it on a drive you trust, not the one under test. It never overwrites an older log.
+- A PC with 64-bit Windows 10 or 11. Sincere needs no .NET on the PC.
+- Administrator rights for the disk test, disk temperature, wear and errors, and most sensors. Press **Restart as
+  administrator** when you need them. All the other parts work without.
+- For all the sensors: the driver PawnIO. See [The sensor driver](#the-sensor-driver).
 
-A saved check holds the PC's name and its disks' serial numbers (that is how `compare` recognises a disk moved from one PC to another).
+> [!WARNING]
+> Save your work in all programs before you start the disk test or the CPU stress test. A PC that is too hot or has a failing
+> part can stop, freeze or crash. You then lose the work that you did not save.
 
-## The disk test
+> [!WARNING]
+> If a disk is failing, copy your important files from it before you test it. The test reads the whole disk, and that work can
+> make a failing disk stop for good. Sincere cannot bring files back.
 
-On the Storage page, in an administrator window. It reads a whole disk, past Windows' cache, and shows read errors, answers over a second, the speed across the disk, its temperature, and what Windows logged meanwhile. The disk is opened for reading only, so the test cannot change it. It stops by itself when the disk disappears, after 50 read errors, or when it gets too hot (85 C; 65 C for a hard disk). The heat limit works only when the disk's own sensor is found: with two disks of one model, or no sensor access, it is off, and the test says so while it runs. The Repeat button makes the test read the disk again and again; it then stops only for these reasons, or when you press Stop.
+## First steps
 
-To find a bad M.2 slot: test the same disk in each slot, save a check after each test, and put them side by side in Compare. The check also holds each NVMe disk's PCI Express connection, such as "PCIe 3.0 x2 of x4". Windows tells what the disk can do, not what the slot can.
+1. Open Sincere. The **Summary** page shows the parts of your PC.
+2. Open **Health check**. Red and amber lines need a look.
+3. To keep the result, press **Save check...**.
+4. After a change to the PC, save a new check. Put the two side by side in **Compare**.
 
-## Build
+## The sensor driver
 
-```powershell
-dotnet build Spoke-Sincere.slnx -c Release
-dotnet test Spoke-Sincere.slnx -c Release
-dotnet publish src\Sincere.Cli\Sincere.Cli.csproj -c Release -o publish
-dotnet publish src\Sincere.App\Sincere.App.csproj -c Release -o publish
-```
+Windows hides most sensors from programs. [PawnIO](https://pawnio.eu) is a small signed driver, made by others, that lets
+Sincere read them. Sincere never installs it.
 
-The **gear buttons** open the part of Windows where things are changed (display, network, disks and so on). Sincere itself changes nothing.
+To get it, press **Get sensor driver**. This opens the page of its maker. PawnIO stays on your PC until you remove it in the
+list of installed apps, also when you remove Sincere.
 
-## The window's look
+Without the driver you still get the summary, the disk temperatures and the stress test. Sincere leaves out the values of
+the processor that would be wrong.
 
-The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and is kept as it is there. New pages follow it. The colours follow the theme picked in Roda, and change with it. `SincereWindow.exe --sample --render <folder>` draws every page with Ianitor's sample values, to lay beside Ianitor's own pictures.
+## Your data
 
-About and the light and dark icons are the model for every new Spoke: [docs/SPOKE-TEMPLATE.md](docs/SPOKE-TEMPLATE.md).
+- Sincere uses the internet for one thing. When you open or refresh the **Network** page, it asks ipinfo.io for your outside
+  address and its place.
+- Saved reports leave out that address.
+- A saved check has the name of the PC and the serial numbers of its disks. **Compare** uses them to find a disk that moved to
+  another PC.
 
-**A release:** set the version in `Directory.Build.props`, write `RELEASE-NOTES.md`, push, then push the tag `v<version>`. GitHub builds it (`pack.ps1`) and puts up the setup and the zip with their `SHA256SUMS`.
+> [!WARNING]
+> Read a saved check or report before you send it to someone or put it on the internet. It tells others which PC and which
+> parts you have. You cannot take it back after you send it.
 
-## Where it comes from
+## Learn more
 
-Ported from Ianitor's PowerShell tools: the window (`ianitor-hardware.ps1`), sensors (`IanitorLhm.ps1`), disk health (`IanitorHealth.ps1`) and crash dumps (`ianitor-minidump.ps1`). Ianitor keeps its own. The live event check, the sensor graph and `compare` are new.
+- [The disk test and the CPU stress test](docs/TESTS.md): what they do, when they stop, and what can go wrong.
+- [The command line](docs/COMMAND-LINE.md): all the options, the exit codes, and which events the check looks for.
+- [Sincere for developers](docs/DEVELOPING.md): the build, the look, and how to make a release.
+
+## Help
+
+Questions, bugs and ideas: [open an issue](https://github.com/Erlbon/Spoke-Sincere/issues), or press **Send feedback** on the
+**About** page. It opens a public page on GitHub. It leaves out the name of the PC, serial numbers and addresses.
+
+To tell us about a security problem, follow the
+[security page](https://github.com/Erlbon/.github/blob/main/SECURITY.md). Do not write about it in public.
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE). For the parts that others made, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 
