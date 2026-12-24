@@ -407,7 +407,7 @@ internal sealed partial class MainForm : Form
         if (ask.ShowDialog(this) != DialogResult.OK) return;
         try
         {
-            File.WriteAllText(ask.FileName, text());
+            ReportFile.SaveText(ask.FileName, text());
             pages[current].Say($"{what} saved: {ask.FileName}", Theme.Good);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { pages[current].Say($"Could not save: {e.Message} Choose another place.", Theme.Bad); }
