@@ -11,14 +11,14 @@ internal sealed partial class MainForm
     private double? stressPeak, stressClock;
     private int throttles, hotThrottles;
     private bool wasHeld, stressed;
-    private string stressResult = "", stressWords = $"Idle. Loads all {Environment.ProcessorCount} threads when started.";
+    private string stressResult = "", stressWords = $"Idle. When you start it, it loads all {Environment.ProcessorCount} threads at once and makes the CPU hot. Save your work first.";
     private Func<Color> stressColour = () => Theme.TextDim;
     private StressCard card = null!;
 
     private sealed class StressCard : Canvas
     {
         private readonly FlowLayoutPanel head = Make.Heading("flame", "CPU stress test", Theme.SlateRise, Theme.Amber), buttons;
-        private readonly Label info = Make.Label("Stop any time. It stops by itself after 10 minutes, or when the CPU reaches 100 C. Closing the window stops it too.", dim: true);
+        private readonly Label info = Make.Label("Stop any time. It stops by itself after 10 minutes, or when the CPU reaches 100 C. Without a CPU temperature, only the 10 minutes count. Closing the window stops it too.", dim: true);
         public readonly Label State = Make.Label("", dim: true);
         public readonly Canvas Graph = new() { Height = 130, BackColor = Theme.SlateDark };
         public readonly Grid Facts = new(28, new Col(W: 140, Key: true), new Col(Right: true, Mono: true)) { BackColor = Theme.SlateRise };
