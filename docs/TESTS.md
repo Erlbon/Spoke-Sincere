@@ -75,19 +75,21 @@ The CPU stress test makes all the threads of the processor work as hard as they 
 supply are good enough. It writes nothing to your disks.
 
 > [!WARNING]
-> The test starts at once and does not ask first. Do not start it on a PC that is already hot, has a broken fan or stops
+> Do not start the test on a PC that is already hot, has a broken fan or stops
 > without a reason. It can shut down or crash. If the fan does not turn, press **Stop** at once.
 
 > [!WARNING]
-> Look for a CPU temperature before you start. If Sincere finds none, the heat limit does not work: the test still loads the
-> processor and stops only after 10 minutes. Install the [sensor driver](../README.md#the-sensor-driver) first.
+> Look for a CPU temperature before you start. If Sincere finds none, the heat limit does not work: the test
+> stops only after 10 minutes or when you press **Stop**. The question before the test tells you so. Install the
+> [sensor driver](../README.md#the-sensor-driver) first.
 
 1. Open the **Sensors and stress** page.
 2. Make sure that you see the temperature of the CPU.
 3. Press **Start stress test**.
-4. Look at the temperature and listen to the fans.
-5. Press **Stop**, or wait until the test ends.
-6. To keep the result, press **Save report...**.
+4. Read the question and press **Yes** to start.
+5. Look at the temperature and listen to the fans.
+6. Press **Stop**, or wait until the test ends.
+7. To keep the result, press **Save report...**.
 
 **Start CPU stress test** on the **Processor** page starts the same test.
 

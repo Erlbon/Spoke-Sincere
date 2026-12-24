@@ -32,6 +32,7 @@ public static class CommandLine
 
         check    hardware events, crash dumps, disk health and sensors. Run it in an
                  administrator window for disk counters and all sensors.
+                 --json replaces a file that exists, without a question.
         compare  puts checks saved with --json side by side.
         sensors  shows the sensors; with --log it keeps writing them to a file, for a
                  stress test. Each line is on the disk before the next reading, so the
