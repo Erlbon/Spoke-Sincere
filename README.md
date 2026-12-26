@@ -17,7 +17,8 @@ that you save.
 4. Start Sincere from the Start menu.
 
 The setup installs Sincere for you alone, without administrator rights. If you do not want a setup, download
-`Spoke-Sincere-<version>-win-x64.zip` and extract it to a folder. The file `SHA256SUMS` has the checksums.
+`Spoke-Sincere-<version>-win-x64.zip` and extract it to a folder. The smaller zip, whose name ends in `-net10`,
+is for Roda, which has .NET 10 for it. The file `SHA256SUMS` has the checksums.
 
 To remove Sincere, use the list of installed apps in Windows. The files that you saved stay.
 
