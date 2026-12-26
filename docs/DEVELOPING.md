@@ -54,7 +54,8 @@ About and the light and dark icons are the model for every new Spoke. See [What 
 3. Open a pull request. GitHub tests, packs and starts the program on Windows.
 4. Merge it. GitHub does the same again and then publishes the release. If a test fails, it publishes nothing.
 
-GitHub builds the release with `pack.ps1`. It publishes the setup and the zip with their `SHA256SUMS`.
+GitHub builds the release with `pack.ps1`. It publishes the setup and the two zips with their `SHA256SUMS`. The
+zip whose name ends in `-net10` runs on the .NET that Roda's Spokes share.
 
 ## Where it comes from
 

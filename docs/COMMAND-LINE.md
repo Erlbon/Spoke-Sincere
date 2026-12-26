@@ -3,6 +3,7 @@
 Back to the [README](../README.md).
 
 `sincere.exe` is one file. You can copy it to any PC with 64-bit Windows 10 or 11. It needs no .NET and no setup.
+Take it from the setup or the full zip: the one that Roda gets uses the .NET in Roda's folder.
 
 The setup puts it in the folder `%LOCALAPPDATA%\Programs\Spoke-Sincere`. Open a terminal in that folder.
 
