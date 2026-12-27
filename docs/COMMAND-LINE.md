@@ -70,6 +70,21 @@ It puts two or more saved checks side by side. It finds a disk that moved from o
 Each line is on the disk before the next reading, so the log survives a crash. Put it on a drive that you trust, and not on
 the disk that you test.
 
+## serve
+
+`sincere serve` gives the sensors to other programs on this PC. Roda uses it for its Hardware room. It opens no window and
+ends by itself when no program has asked for 90 seconds.
+
+| Command | What it does |
+|---|---|
+| `sincere serve` | Runs as you. Programs of yours can ask |
+| `sincere serve --install` | Makes a Windows task, **Spoke-Sincere sensors**, that runs as Windows itself. It reads the sensors that need an administrator. Those signed in on the PC can start it and ask. Needs an administrator, and a `sincere.exe` in `Program Files` |
+| `sincere serve --remove` | Takes that task away. Needs an administrator |
+
+A program asks through the named pipe `Spoke-Sincere.Sensors`, or `Spoke-Sincere.Sensors.<your SID>` when Sincere runs as
+you. It sends the letter `a` for all sensors or `c` for only the processor, and gets one line of JSON. The pipe takes no
+other commands, and it cannot be reached over the network.
+
 ## Exit codes
 
 | Code | Meaning |

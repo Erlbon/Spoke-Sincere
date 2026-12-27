@@ -1,3 +1,4 @@
+using System.Management;
 using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
 
@@ -41,11 +42,35 @@ public sealed class SensorReader : IDisposable
         return key?.GetValue("DisplayVersion") as string;
     }
 
-    public IReadOnlyList<SensorReading> Read()
+    /// <param name="processorOnly">Leaves the other parts alone, so that a disk at rest is not asked.</param>
+    public IReadOnlyList<SensorReading> Read(bool processorOnly = false)
     {
         var found = new List<SensorReading>();
-        foreach (var hardware in computer.Hardware) Add(hardware, "", found);
+        foreach (var hardware in computer.Hardware)
+            if (!processorOnly || hardware.HardwareType == HardwareType.Cpu) Add(hardware, "", found);
         return found.Where(s => IsReal(s, driver)).ToList();
+    }
+
+    internal static bool HasProcessorTemperature(IEnumerable<SensorReading> readings) =>
+        readings.Any(s => s.HardwareKind == nameof(HardwareType.Cpu) && s.Kind == nameof(SensorType.Temperature) && s.Value is not null);
+
+    /// <summary>
+    /// The temperatures Windows itself gives, without a driver or administrator rights (Ianitor's thermal zones). A zone is a
+    /// place in the PC, seldom the processor, and many PCs have none.
+    /// </summary>
+    public static IReadOnlyList<SensorReading> ThermalZones()
+    {
+        try
+        {
+            using var search = new ManagementObjectSearcher("SELECT Name, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation");
+            using var zones = search.Get();
+            return zones.Cast<ManagementObject>()
+                .Select(z => (Name: (string)z["Name"], Celsius: Convert.ToDouble(z["Temperature"]) - 273))
+                .Where(z => z.Celsius is > 0 and < 150)
+                .Select(z => new SensorReading("/zone/" + z.Name, "Windows", "ThermalZone", "Thermal zone " + z.Name.Replace(@"\_TZ.", ""), nameof(SensorType.Temperature), z.Celsius))
+                .ToList();
+        }
+        catch (ManagementException) { return []; } // Windows has no such counter on this PC
     }
 
     /// <summary>

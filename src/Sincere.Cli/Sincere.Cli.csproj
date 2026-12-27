@@ -7,8 +7,16 @@
     <!-- Self-contained on publish, so sincere.exe runs on a fresh Windows 11 PC without a .NET install. -->
     <SelfContained Condition="'$(_IsPublishing)' == 'true'">true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- The sensor service runs as SYSTEM: .NET loads no code that the environment names. -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
+  <!-- Mono.Posix brings two files that only Linux and macOS use. Without them the program unpacks nothing when it starts: as
+       SYSTEM it would unpack to a folder that every user can write to. -->
+  <Target Name="LeaveOutMonoPosixFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'MonoPosixHelper' or '%(Filename)' == 'libMonoPosixHelper'" />
+    </ItemGroup>
+  </Target>
   <!-- without .NET in it: the copy Roda's Spokes share, in the DotNet folder beside Sincere's; else the one installed in Windows -->
   <PropertyGroup Condition="'$(SelfContained)' != 'true'">
     <AppHostDotNetSearch>AppRelative;Global</AppHostDotNetSearch>
