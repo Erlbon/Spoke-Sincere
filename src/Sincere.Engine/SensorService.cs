@@ -27,9 +27,12 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>A program that connects and then says nothing, or does not take its answer, is let go after this.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     private readonly Lock gate = new();
     private readonly Dictionary<bool, (DateTime At, byte[] Line)> last = [];
-    private DateTime asked = clock();
+    private long asked = clock().Ticks;
 
     /// <summary>Runs until nobody has asked for the time given, or until the driver came or went: the library looks for it once.</summary>
     public static void Run(TimeSpan idle)
@@ -37,10 +40,12 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
         using var me = WindowsIdentity.GetCurrent();
         var driver = SensorReader.DriverVersion();
         var admin = HealthCheck.IsElevated();
-        using var reader = new SensorReader();
+        // Opened at the first question: finding the sensors takes seconds, and the pipe must be there at once, or the program that
+        // asks believes there is no service and starts another.
+        var reader = new Lazy<SensorReader>();
         var service = new SensorService(processorOnly =>
         {
-            var found = reader.Read(processorOnly);
+            var found = reader.Value.Read(processorOnly);
             return new SensorAnswer(admin, driver, SensorReader.HasProcessorTemperature(found) ? found : [.. found, .. SensorReader.ThermalZones()]);
         }, () => DateTime.UtcNow);
 
@@ -50,12 +55,11 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
         stop.Cancel();
         try { serving.Wait(3000); }
         catch (AggregateException e) when (e.InnerException is OperationCanceledException) { }
+        if (reader.IsValueCreated) reader.Value.Dispose();
     }
 
-    internal bool IsIdle(TimeSpan idle)
-    {
-        lock (gate) return clock() - asked > idle;
-    }
+    /// <summary>Does not wait for a reading: one that hangs must not keep the service alive.</summary>
+    internal bool IsIdle(TimeSpan idle) => clock().Ticks - Volatile.Read(ref asked) > idle.Ticks;
 
     /// <summary>As Windows: whoever is signed in at this PC, and nobody over the network. As a user: that user.</summary>
     internal static PipeSecurity Rights(WindowsIdentity me)
@@ -72,7 +76,7 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
     internal async Task Serve(string name, PipeSecurity rights, CancellationToken stop)
     {
         NamedPipeServerStream Open(PipeOptions also) =>
-            NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, Clients, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | also, 0, 0, rights);
+            NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | also, 0, 0, rights);
 
         NamedPipeServerStream first;
         try { first = Open(PipeOptions.FirstPipeInstance); }
@@ -80,16 +84,22 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
 
         async Task Listen(NamedPipeServerStream pipe)
         {
-            await using (pipe)
+            try
             {
                 while (true)
                 {
-                    await pipe.WaitForConnectionAsync(stop);
-                    try { await Talk(pipe, stop); }
-                    catch (IOException) { } // the program went away
-                    pipe.Disconnect();
+                    try
+                    {
+                        await pipe.WaitForConnectionAsync(stop);
+                        await Talk(pipe, stop);
+                    }
+                    catch (Exception) when (!stop.IsCancellationRequested) { } // the program went away or kept silent, or a sensor failed: the next one is still answered
+                    var next = Open(PipeOptions.None); // before the old one goes, so that nobody else can take the name
+                    await pipe.DisposeAsync();
+                    pipe = next;
                 }
             }
+            finally { await pipe.DisposeAsync(); }
         }
         await Task.WhenAll(Enumerable.Range(0, Clients).Select(i => i == 0 ? first : Open(PipeOptions.None)).ToList().Select(p => Task.Run(() => Listen(p), stop)));
     }
@@ -97,18 +107,26 @@ public sealed class SensorService(Func<bool, SensorAnswer> read, Func<DateTime> 
     private async Task Talk(NamedPipeServerStream pipe, CancellationToken stop)
     {
         var letter = new byte[1];
-        while (await pipe.ReadAsync(letter, stop) == 1 && letter[0] is (byte)'a' or (byte)'c')
-            await pipe.WriteAsync(Answer(letter[0] == 'c'), stop);
+        while (true)
+        {
+            using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            patience.CancelAfter(Patience);
+            if (await pipe.ReadAsync(letter, patience.Token) != 1 || letter[0] is not ((byte)'a' or (byte)'c')) return;
+            var answer = Answer(letter[0] == 'c');
+            patience.CancelAfter(Patience);
+            await pipe.WriteAsync(answer, patience.Token);
+        }
     }
 
     internal byte[] Answer(bool processorOnly)
     {
+        Volatile.Write(ref asked, clock().Ticks);
         lock (gate)
         {
-            asked = clock();
-            if (last.TryGetValue(processorOnly, out var before) && asked - before.At < Fresh) return before.Line;
+            var now = clock();
+            if (last.TryGetValue(processorOnly, out var before) && now - before.At < Fresh) return before.Line;
             var line = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(read(processorOnly), Json) + "\n");
-            last[processorOnly] = (asked, line);
+            last[processorOnly] = (now, line);
             return line;
         }
     }

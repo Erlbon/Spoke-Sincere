@@ -78,7 +78,7 @@ ends by itself when no program has asked for 90 seconds.
 | Command | What it does |
 |---|---|
 | `sincere serve` | Runs as you. Programs of yours can ask |
-| `sincere serve --install` | Makes a Windows task, **Spoke-Sincere sensors**, that runs as Windows itself. It reads the sensors that need an administrator. Those signed in on the PC can start it and ask. Needs an administrator, and a `sincere.exe` in `Program Files` |
+| `sincere serve --install` | Makes a Windows task, **Spoke-Sincere sensors**, that runs as Windows itself. It reads the sensors that need an administrator. Those signed in on the PC can start it and ask. Needs an administrator, and a `sincere.exe` in a folder in `Program Files` that only administrators can change |
 | `sincere serve --remove` | Takes that task away. Needs an administrator |
 
 A program asks through the named pipe `Spoke-Sincere.Sensors`, or `Spoke-Sincere.Sensors.<your SID>` when Sincere runs as

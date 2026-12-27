@@ -38,6 +38,19 @@ public class ServiceTests
         }
         Assert.Equal([true], reads);
 
+        // as many as it listens for connect and say nothing: the next one still gets its answer
+        var silent = Enumerable.Range(0, 4).Select(_ => new NamedPipeClientStream(".", name, PipeDirection.InOut)).ToList();
+        foreach (var pipe in silent) await pipe.ConnectAsync(5000);
+        var since = DateTime.UtcNow;
+        await using (var after = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            await after.ConnectAsync(25000);
+            await after.WriteAsync("c"u8.ToArray());
+            Assert.StartsWith("{\"admin\":true", await new StreamReader(after).ReadLineAsync());
+        }
+        Assert.True(DateTime.UtcNow - since > TimeSpan.FromSeconds(5), "the silent ones did not hold it");
+        foreach (var pipe in silent) pipe.Dispose();
+
         await Service().Serve(name, SensorService.Rights(me), stop.Token); // a second one with the name ends by itself
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
@@ -61,11 +74,21 @@ public class ServiceTests
         Assert.True(service.IsIdle(TimeSpan.FromSeconds(90)));
     }
 
-    [Theory]
-    [InlineData(@"C:\Program Files\Roda\Sincere\sincere.exe", true)]
-    [InlineData(@"C:\Program Files\..\Users\me\sincere.exe", false)]
-    [InlineData(@"C:\Program Files (x86)\sincere.exe", false)]
-    [InlineData(@"C:\Users\me\AppData\Local\Programs\Spoke-Sincere\sincere.exe", false)]
-    public void Only_a_program_in_Program_Files_runs_as_Windows(string program, bool may) =>
-        Assert.Equal(may, SensorTask.MayRunAsSystem(program, @"C:\Program Files"));
+    [Fact]
+    public void Only_a_program_that_nobody_but_administrators_can_change_runs_as_Windows()
+    {
+        var system = Environment.SystemDirectory;
+        Assert.True(SensorTask.MayRunAsSystem(Path.Combine(system, "cmd.exe"), system));
+        Assert.False(SensorTask.MayRunAsSystem(Path.Combine(system, "..", "explorer.exe"), system));
+        Assert.False(SensorTask.MayRunAsSystem(Path.Combine(system, "cmd.exe"), system[..^2]));
+
+        var mine = Directory.CreateTempSubdirectory();
+        try
+        {
+            var program = Path.Combine(mine.FullName, "sincere.exe");
+            File.WriteAllText(program, "");
+            Assert.False(SensorTask.MayRunAsSystem(program, Path.GetTempPath()));
+        }
+        finally { mine.Delete(true); }
+    }
 }
