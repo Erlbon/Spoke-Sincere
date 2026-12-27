@@ -12,6 +12,7 @@ try
         "check" => Check(options),
         "compare" => Compare(options),
         "sensors" => Sensors(options),
+        "serve" => Serve(options),
         _ => Help(),
     };
 }
@@ -53,6 +54,14 @@ static int Compare(Options options)
         catch (JsonException e) { throw new JsonException($"{f} is not a saved check: {e.Message}"); }
     }).ToList();
     Console.Write(ReportText.Compare(reports));
+    return 0;
+}
+
+static int Serve(Options options)
+{
+    if (options.Install) SensorTask.Install(Environment.ProcessPath!);
+    else if (options.Remove) SensorTask.Remove();
+    else SensorService.Run(TimeSpan.FromSeconds(90));
     return 0;
 }
 

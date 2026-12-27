@@ -17,6 +17,9 @@ foreach ($withDotNet in $true, $false) {
     Compress-Archive $to "$to.zip"
 }
 
+# Roda copies this one to Program Files, for the sensors that need an administrator: only the command line, with no folder around it.
+Compress-Archive "$dir\sincere.exe", LICENSE, THIRD-PARTY-NOTICES.md "$PSScriptRoot\release\Spoke-Sincere-$version-sensors.zip"
+
 $makensis = @($env:MAKENSIS, (Get-Command makensis -ErrorAction SilentlyContinue).Source, "${env:ProgramFiles(x86)}\NSIS\makensis.exe") |
     Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if ($makensis) {

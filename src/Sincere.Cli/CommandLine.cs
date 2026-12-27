@@ -17,6 +17,8 @@ public sealed record Options
     public TimeSpan Every { get; init; } = TimeSpan.FromSeconds(2);
     public TimeSpan? For { get; init; }
     public IReadOnlyList<string> Kinds { get; init; } = [];
+    public bool Install { get; init; }
+    public bool Remove { get; init; }
 }
 
 public static class CommandLine
@@ -29,6 +31,7 @@ public static class CommandLine
           sincere compare <check.json> <check.json> [...]
           sincere sensors [--log <file.csv>] [--every <seconds>] [--for <minutes>]
                           [--kinds temperature,fan,voltage,...]
+          sincere serve   [--install | --remove]
 
         check    hardware events, crash dumps, disk health and sensors. Run it in an
                  administrator window for disk counters and all sensors.
@@ -37,6 +40,9 @@ public static class CommandLine
         sensors  shows the sensors; with --log it keeps writing them to a file, for a
                  stress test. Each line is on the disk before the next reading, so the
                  log survives a crash. Ctrl+C stops it.
+        serve    gives the sensors to a program such as Roda, and stops when nobody asks.
+                 --install makes the Windows task that lets it read all the sensors. It
+                 needs an administrator window, and Sincere in Program Files.
 
         Exit code: 0 nothing found, 1 something to look at, 2 wrong command,
                    10 something could not be read.
@@ -49,6 +55,7 @@ public static class CommandLine
         ["check"] = ["--days", "--hours", "--since", "--until", "--json", "--no-sensors"],
         ["compare"] = [],
         ["sensors"] = ["--log", "--every", "--for", "--kinds"],
+        ["serve"] = ["--install", "--remove"],
     };
 
     public static Options Parse(IReadOnlyList<string> args, DateTime now)
@@ -70,12 +77,13 @@ public static class CommandLine
             }
             var name = a.ToLowerInvariant();
             if (!allowed.Contains(name)) throw new UsageException($"'{command}' has no option '{a}'.");
-            if (name == "--no-sensors") { values[name] = ""; continue; }
+            if (name is "--no-sensors" or "--install" or "--remove") { values[name] = ""; continue; }
             if (i + 1 >= args.Count || args[i + 1].StartsWith("--", StringComparison.Ordinal)) throw new UsageException($"{a} needs a value.");
             values[name] = args[++i];
         }
 
         if (command == "compare" && files.Count < 2) throw new UsageException("compare needs at least two files.");
+        if (values.ContainsKey("--install") && values.ContainsKey("--remove")) throw new UsageException("Give only one of --install and --remove.");
         if (values.ContainsKey("--for") && !values.ContainsKey("--log")) throw new UsageException("--for goes with --log.");
 
         var options = new Options
@@ -88,6 +96,8 @@ public static class CommandLine
             LogFile = values.GetValueOrDefault("--log"),
             For = values.ContainsKey("--for") ? TimeSpan.FromMinutes(Number(values, "--for", 60 * 24 * 365)) : null,
             Kinds = Kinds(values),
+            Install = values.ContainsKey("--install"),
+            Remove = values.ContainsKey("--remove"),
         };
         return values.ContainsKey("--every") ? options with { Every = TimeSpan.FromSeconds(Number(values, "--every", 3600)) } : options;
     }
