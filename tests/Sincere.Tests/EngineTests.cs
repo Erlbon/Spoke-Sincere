@@ -202,6 +202,9 @@ public class SensorTests
     [InlineData("Cpu", "Voltage", 1.35, true, true)]
     [InlineData("Cpu", "Temperature", 61, true, true)]
     [InlineData("Cpu", "Temperature", 0, true, false)]
+    [InlineData("Cpu", "Clock", 0, true, false)]
+    [InlineData("Cpu", "Power", 0, true, false)]
+    [InlineData("GpuNvidia", "Power", 0, true, true)]
     [InlineData("GpuNvidia", "Temperature", 37, false, true)]
     public void Made_up_values_are_left_out(string hardware, string kind, double value, bool driver, bool real) =>
         Assert.Equal(real, SensorReader.IsReal(new("id", "x", hardware, "x", kind, value), driver));

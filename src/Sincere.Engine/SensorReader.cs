@@ -75,11 +75,13 @@ public sealed class SensorReader : IDisposable
 
     /// <summary>
     /// Without the driver the library still lists the processor's sensors, with made-up values: 0 degrees, 0 watts and
-    /// a steady 1.55 volts. Only the loads, which come from Windows, are true then. A temperature of exactly 0 is never real.
+    /// a steady 1.55 volts. Only the loads, which come from Windows, are true then. A temperature of exactly 0 is never real,
+    /// nor is a processor without a clock or without power, as in a virtual machine.
     /// </summary>
     internal static bool IsReal(SensorReading s, bool driver) =>
         (driver || s.HardwareKind != nameof(HardwareType.Cpu) || s.Kind == nameof(SensorType.Load))
-        && !(s.Kind == nameof(SensorType.Temperature) && s.Value == 0);
+        && !(s.Value == 0 && (s.Kind == nameof(SensorType.Temperature)
+            || s.HardwareKind == nameof(HardwareType.Cpu) && s.Kind is nameof(SensorType.Clock) or nameof(SensorType.Power)));
 
     /// <summary>Some drives give only spaces for a name.</summary>
     internal static string NameOf(string? given, string kind, string id) => string.IsNullOrWhiteSpace(given) ? $"{kind} {id}" : given.Trim();
