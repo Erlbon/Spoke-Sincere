@@ -61,8 +61,8 @@ internal sealed partial class MainWindow
     private async void StartTest(DiskHealth disk)
     {
         if (sample || testRunning) return;
-        if (MessageBox.Show(this, $"Read all of disk {disk.Number} ({disk.Model}, {ReportText.Size(disk.Size)})?\n\nNothing on it is changed. But if the disk or its slot is faulty, Windows may freeze or crash. Save your work in other programs first.",
-            "Disk test", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (RodaQuestion.Ask(this, $"Read all of disk {disk.Number} ({disk.Model}, {ReportText.Size(disk.Size)})?\n\nNothing on it is changed. But if the disk or its slot is faulty, Windows may freeze or crash. Save your work in other programs first.",
+            "Disk test", "Read the disk", safe: true) != true) return;
         var t = new DiskTest(disk, testRepeat);
         (test, testRunning, testPeak, testEvents) = (t, true, null, null);
         t.Start();

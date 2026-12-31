@@ -26,7 +26,7 @@ internal static class Program
             if (folder is not null) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.Exception.ToString()); Environment.Exit(1); }
             MessageBox.Show(e.Exception.Message, "Sincere", MessageBoxButton.OK, MessageBoxImage.Error);
         };
-        foreach (var file in new[] { "Buttons", "ScrollBar" })
+        foreach (var file in new[] { "Window", "ScrollBar" })
             app.Resources.MergedDictionaries.Add(new() { Source = new($"/SincereWindow;component/Roda-Look/{file}.xaml", UriKind.Relative) });
         var saved = args.Where((a, i) => a != "--sample" && (render < 0 || i < render || i > render + 1)).ToList();
 
