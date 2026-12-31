@@ -10,7 +10,7 @@ roadmap.
 | Part | What it is |
 |---|---|
 | `Sincere.Engine` | A .NET 10 library that reads the sensors, disk health, crash dumps and events |
-| `SincereWindow.exe` | The window: Ianitor's Hardware window, with four more pages: Sensor graph, Health check, Compare and About |
+| `SincereWindow.exe` | The window: Ianitor's Hardware pages, with four more: Sensor graph, Health check, Compare and About |
 | `sincere.exe` | The command line, in one self-contained file |
 | `SincereSetup` | Installs both programs for one user, without administrator, in `%LOCALAPPDATA%\Programs\Spoke-Sincere` |
 
@@ -20,6 +20,7 @@ manager looks.
 ## Build
 
 ```powershell
+git submodule update --init
 dotnet build Spoke-Sincere.slnx -c Release
 dotnet test Spoke-Sincere.slnx -c Release
 dotnet publish src\Sincere.Cli\Sincere.Cli.csproj -c Release -o publish
@@ -30,11 +31,11 @@ The tests need Windows.
 
 ## The window
 
-The look is Ianitor's (`ianitor-hardware.ps1`), measure for measure, and stays as it is there. New pages follow it. The colours
-follow the theme picked in Roda, and change with it.
+A WPF window with Roda's look: buttons, borders, scroll bar and typefaces come from the submodule `Roda-Look`. The pages' content
+is Ianitor's (`ianitor-hardware.ps1`). The colours follow the theme picked in Roda, and change with it; without Roda they follow
+Windows' light or dark.
 
-`SincereWindow.exe --sample --render <folder>` draws each page with Ianitor's sample values. Lay them beside Ianitor's own
-pictures.
+`SincereWindow.exe --sample --render <folder>` draws each page with sample values, without using the screen.
 
 The buttons with a gear open the part of Windows where you change things: display, network, disks and so on. Sincere itself
 changes nothing.

@@ -1,3 +1,9 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Sincere.Engine;
 
 namespace Sincere.App;
@@ -6,46 +12,51 @@ internal static class Program
 {
     /// <summary>
     /// Arguments: saved checks to open in Compare. "--render folder" draws every page to a picture and exits, without
-    /// using the screen; with "--sample" it draws Ianitor's sample values, to lay beside Ianitor's own pictures.
+    /// using the screen; with "--sample" it draws sample values.
     /// </summary>
     [STAThread]
     private static void Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         var render = Array.IndexOf(args, "--render");
         var folder = render >= 0 && render + 1 < args.Length ? args[render + 1] : null;
-        Application.ThreadException += (_, e) =>
+        var app = new Application();
+        app.DispatcherUnhandledException += (_, e) =>
         {
+            e.Handled = true;
             if (folder is not null) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.Exception.ToString()); Environment.Exit(1); }
-            MessageBox.Show(e.Exception.Message, "Sincere", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(e.Exception.Message, "Sincere", MessageBoxButton.OK, MessageBoxImage.Error);
         };
+        foreach (var file in new[] { "Buttons", "ScrollBar" })
+            app.Resources.MergedDictionaries.Add(new() { Source = new($"/SincereWindow;component/Roda-Look/{file}.xaml", UriKind.Relative) });
         var saved = args.Where((a, i) => a != "--sample" && (render < 0 || i < render || i > render + 1)).ToList();
 
-        var form = new MainForm(args.Contains("--sample"));
-        if (saved.Count > 0) { form.AddSaved(saved); if (folder is null) form.Load += (_, _) => form.ShowPage("Compare"); }
+        var window = new MainWindow(args.Contains("--sample"));
+        app.SessionEnding += (_, _) => window.WindowsEnds = true;
+        if (saved.Count > 0) { window.AddSaved(saved); if (folder is null) window.Loaded += (_, _) => window.ShowPage("Compare"); }
         if (folder is not null)
         {
-            (form.ShowInTaskbar, form.StartPosition, form.Location) = (false, FormStartPosition.Manual, new(-20000, -20000));
-            form.Shown += async (_, _) => { await form.Ready; form.ShowPage("Network"); await Task.Delay(6000); Draw(form, folder); form.Close(); };
+            (window.ShowInTaskbar, window.ShowActivated, window.WindowStartupLocation, window.Left, window.Top) = (false, false, WindowStartupLocation.Manual, -20000, -20000);
+            window.ContentRendered += async (_, _) => { await window.Ready; window.ShowPage("Network"); await Task.Delay(6000); await Draw(window, folder); window.Close(); };
         }
-        Application.Run(form);
+        app.Run(window);
     }
 
-    private static void Draw(MainForm form, string folder)
+    private static async Task Draw(MainWindow window, string folder)
     {
-        foreach (var name in form.PageNames)
+        var all = (Panel)window.Content;
+        foreach (var name in window.PageNames)
         {
-            form.ShowPage(name);
-            Application.DoEvents();
-            using var picture = new Bitmap(form.Width, form.Height);
-            form.DrawToBitmap(picture, new(Point.Empty, form.Size));
-            picture.Save(Path.Combine(folder, name + ".png"));
+            window.ShowPage(name);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var picture = new RenderTargetBitmap((int)all.ActualWidth, (int)all.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            picture.Render(all);
+            using var file = File.Create(Path.Combine(folder, name + ".png"));
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(file);
         }
     }
 }
 
-/// <summary>Ianitor's sample values, for pictures of the layout. Never shown as real.</summary>
+/// <summary>Sample values, for pictures of the layout. Never shown as real.</summary>
 internal static class Sample
 {
     public static HardwareModel Model()

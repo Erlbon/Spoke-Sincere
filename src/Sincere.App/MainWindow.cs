@@ -1,13 +1,21 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Roda.Common;
 using Sincere.Engine;
 
 namespace Sincere.App;
 
-/// <summary>Ianitor's Hardware window (ianitor-hardware.ps1), and the pages Sincere adds to it.</summary>
-internal sealed partial class MainForm : Form
+internal sealed partial class MainWindow : Window
 {
     private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
@@ -15,48 +23,38 @@ internal sealed partial class MainForm : Form
     [
         ("Summary", "Summary", "summary"), ("Processor", "Processor", "cpu"), ("Memory", "Memory", "memory"), ("Motherboard", "Motherboard", "board"),
         ("SecureBoot", "Secure Boot", "shield"), ("Graphics", "Graphics", "gpu"), ("Storage", "Storage", "storage"), ("Network", "Network", "network"),
-        ("Sensors", "Sensors and stress", "temp"),
-        // new in Sincere
-        ("Graph", "Sensor graph", "graph"), ("Check", "Health check", "pulse"), ("Compare", "Compare", "compare"), ("About", "About", "info"),
+        ("Sensors", "Sensors and stress", "temp"), ("Graph", "Sensor graph", "graph"), ("Check", "Health check", "pulse"), ("Compare", "Compare", "compare"), ("About", "About", "info"),
     ];
 
     private readonly bool sample;
     private readonly bool elevated = HealthCheck.IsElevated();
     private readonly SensorHub hub = new();
     private readonly SensorHistory history = new(TimeSpan.FromHours(1));
-    private readonly Panel content = new() { Dock = DockStyle.Fill, BackColor = Theme.Slate };
-    private readonly Dictionary<string, Button> navButtons = [];
+    private readonly DockPanel all = new();
+    private readonly Grid content = new();
+    private readonly Dictionary<string, LookButton> navButtons = [];
     private readonly Dictionary<string, Page> pages = [];
     private readonly CancellationTokenSource stop = new();
-    private readonly System.Windows.Forms.Timer timer = new() { Interval = 1000 };
-
-    private readonly System.Windows.Forms.Timer themeTimer = new() { Interval = 1000 };
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) }, themeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private readonly WindowIcon icon = new();
-    private Panel side = null!;
-    private MadeBy? madeBy;
     private string current = "Summary";
     private HardwareModel? model;
     private IReadOnlyList<SensorGroup> groups = [];
     private Dictionary<string, List<SummaryBar>> bars = [];
     private volatile CpuPerf? perf;
     private IReadOnlyList<(string Zone, double Celsius)> zones = [];
-    private bool answered;
+    private bool answered, closed;
     private string? sensorProblem;
 
-    public MainForm(bool sample)
+    public MainWindow(bool sample)
     {
         this.sample = sample;
-        Text = "Sincere";
-        var area = Screen.PrimaryScreen?.WorkingArea ?? new(0, 0, 1920, 1080);
-        ClientSize = new(Math.Min(1060, area.Width - 16), Math.Min(720, area.Height - 40));
-        MinimumSize = new(820, 680);
-        StartPosition = FormStartPosition.CenterScreen;
-        (BackColor, ForeColor, Font) = (Theme.Slate, Theme.Text, Theme.Ui);
-        MouseWheel += (_, e) => Wheel(e.Delta);
-        Controls.Add(content);
-        Controls.Add(side = Side());
-        content.BringToFront();
+        Title = "Sincere";
+        var area = SystemParameters.WorkArea;
+        (Width, Height, MinWidth, MinHeight) = (Math.Min(1076, area.Width), Math.Min(759, area.Height), 836, 719);
+        (WindowStartupLocation, UseLayoutRounding, Content) = (WindowStartupLocation.CenterScreen, true, all);
+        Colour();
 
         hub.Arrived += (time, readings) => Post(() =>
         {
@@ -69,6 +67,8 @@ internal sealed partial class MainForm : Form
         timer.Tick += (_, _) => Tick();
         themeTimer.Tick += (_, _) => { if (Theme.Changed()) Recolour(); icon.Follow(this); };
         themeTimer.Start();
+        SourceInitialized += (_, _) => icon.Follow(this);
+        Loaded += (_, _) => Begin();
 
         if (sample)
         {
@@ -82,23 +82,22 @@ internal sealed partial class MainForm : Form
             (testColour, testWords) = (() => Theme.Warn, "Reading disk 0 (sample) ... 3 min 12 s");
             BuildPages();
         }
-        else
-        {
-            var wait = Make.Label("Reading this computer ...", dim: true);
-            wait.Location = new(24, 16);
-            content.Controls.Add(wait);
-        }
+        else Wait();
+    }
+
+    private void Wait()
+    {
+        var wait = Make.Label("Reading this computer ...", dim: true);
+        wait.Margin = new(24, 16, 24, 16);
+        content.Children.Add(wait);
     }
 
     /// <summary>Done when every page has its content.</summary>
     public Task Ready { get; private set; } = Task.CompletedTask;
 
-    protected override void OnLoad(EventArgs e)
+    private void Begin()
     {
-        base.OnLoad(e);
-        icon.Follow(this, again: true);
         ShowPage(current);
-        ActiveControl = null;
         if (sample) return;
         hub.Start();
         _ = Task.Run(Watch);
@@ -114,44 +113,37 @@ internal sealed partial class MainForm : Form
         await RunCheck();
     }
 
-    private void Post(Action a)
-    {
-        try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
-        catch (InvalidOperationException) { } // closing
-    }
+    private void Post(Action a) => Dispatcher.BeginInvoke(a);
 
     // ---- the side bar ----
 
-    private Panel Side()
+    /// <summary>The window's own colours, and a side bar in them.</summary>
+    private void Colour()
     {
-        var side = new Canvas { Dock = DockStyle.Left, Width = 180, BackColor = Theme.SlateDark };
-        side.Paint += (_, e) => { using var p = new Pen(Theme.Line, 1); e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height); };
-        var y = 12;
+        Theme.Give(Application.Current.Resources);
+        (Background, Foreground, content.Background) = (Theme.Slate, Theme.Text, Theme.Slate);
+        all.Children.Clear();
+        all.Children.Add(Side());
+        all.Children.Add(content);
+    }
+
+    private DecoBorder Side()
+    {
+        var list = new StackPanel();
         foreach (var (key, text, icon) in Nav)
         {
-            var b = new NavButton
-            {
-                Text = "  " + text, Size = new(179, 40), Location = new(0, y), FlatStyle = FlatStyle.Flat, Font = Theme.Ui, TextAlign = ContentAlignment.MiddleLeft,
-                ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new(16, 0, 0, 0), UseVisualStyleBackColor = false,
-            };
-            b.FlatAppearance.BorderSize = 0;
-            b.FlatAppearance.MouseOverBackColor = Theme.SlateSel;
-            b.FlatAppearance.MouseDownBackColor = Theme.SlateRise;
+            var b = new LookButton(text, icon, view: true) { HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 38, Margin = new(0, 0, 0, 3), Padding = new(12, 3, 6, 3) };
             b.Click += (_, _) => ShowPage(key);
-            b.MouseWheel += (_, e) => Wheel(e.Delta);
-            b.Paint += (_, e) =>
-            {
-                if (key != current) return;
-                using var amber = new SolidBrush(Theme.Amber);
-                e.Graphics.FillRectangle(amber, 0, 0, 3, b.Height);
-            };
-            side.Controls.Add(b);
-            navButtons[key] = b;
-            y += 42;
+            list.Children.Add(navButtons[key] = b);
         }
-        var close = new RoundButton("Close", width: 120) { Location = new(20, side.Height - 50), Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+        var close = new LookButton("Close") { Margin = new(0, 8, 0, 0) };
         close.Click += (_, _) => Close();
-        side.Controls.Add(close);
+        var inside = new DockPanel();
+        DockPanel.SetDock(close, Dock.Bottom);
+        inside.Children.Add(close);
+        inside.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+        var side = new DecoBorder { Width = 188, Background = Theme.SlateDark, BorderBrush = Theme.Line, BorderThickness = new(0, 0, 1, 0), Rule = Theme.Line, RuleEdge = Dock.Right, Padding = new(8, 12, 11, 12), Child = inside };
+        DockPanel.SetDock(side, Dock.Left);
         return side;
     }
 
@@ -163,33 +155,26 @@ internal sealed partial class MainForm : Form
             var here = key == current;
             var stressing = key == "Sensors" && stress is not null;
             var logging = (key == "Graph" && hub.IsLogging) || (key == "Storage" && testRunning);
-            b.BackColor = here ? Theme.SlateRise : Theme.SlateDark;
-            b.ForeColor = stressing || logging ? Theme.Warn : here ? Theme.Text : Theme.TextDim;
-            b.Image = Icons.Get(stressing ? "flame" : icon, 18, stressing || logging || here ? Theme.Amber : Theme.TextDim);
-            b.Text = "  " + (stressing ? "Stress test running" : logging ? key == "Storage" ? "Disk test running" : "Log is running" : text);
-            b.Invalidate();
+            b.Chosen = here;
+            b.Foreground = stressing || logging ? Theme.Warn : here ? Theme.Text : Theme.TextDim;
+            b.Picture(stressing ? "flame" : icon, stressing || logging || here ? Theme.Amber : Theme.TextDim);
+            b.Words = stressing ? "Stress test running" : logging ? key == "Storage" ? "Disk test running" : "Log is running" : text;
         }
-        Text = "Sincere - " + Nav.First(n => n.Key == current).Text + (stress is not null ? "  [Stress test is running]" : "");
+        Title = "Sincere - " + Nav.First(n => n.Key == current).Text + (stress is not null ? "  [Stress test is running]" : "");
     }
 
     public void ShowPage(string name)
     {
         current = name;
         PaintNav();
-        foreach (var (key, page) in pages) page.Visible = key == name;
+        foreach (var (key, page) in pages) page.Show(key == name);
         if (!pages.TryGetValue(name, out var p)) return;
-        madeBy!.Visible = name == "About";
+        madeBy.Show(name == "About");
         p.Update_?.Invoke();
         UpdateStrips();
-        p.Arrange();
     }
 
     public IEnumerable<string> PageNames => Nav.Select(n => n.Key);
-
-    private void Wheel(int delta)
-    {
-        if (pages.TryGetValue(current, out var p)) p.Wheel(delta);
-    }
 
     // ---- live values ----
 
@@ -230,32 +215,26 @@ internal sealed partial class MainForm : Form
     {
         if (stress is not null) StressTick();
         TestTick();
-        if (WindowState == FormWindowState.Minimized) return;
+        if (WindowState == WindowState.Minimized) return;
         UpdateStrips();
         if (pages.TryGetValue(current, out var p)) p.Update_?.Invoke();
     }
 
-    /// <summary>Roda's theme changed: everything is drawn anew in its colours. What is running goes on.</summary>
+    /// <summary>The theme changed: everything is drawn anew in its colours. What is running goes on.</summary>
     private void Recolour()
     {
-        SuspendLayout();
-        (BackColor, ForeColor, content.BackColor) = (Theme.Slate, Theme.Text, Theme.Slate);
-        side.Dispose();
-        Controls.Add(side = Side());
-        content.BringToFront();
+        Colour();
         if (model is not null) BuildPages();
-        else foreach (Control c in content.Controls) c.ForeColor = Theme.TextDim;
-        ResumeLayout(true);
+        else { content.Children.Clear(); Wait(); }
         ShowPage(current);
-        ActiveControl = null;
     }
 
     private async Task Again()
     {
-        UseWaitCursor = true;
+        Mouse.OverrideCursor = Cursors.Wait;
         outsideAsked = false;
         try { model = await Task.Run(HardwareReader.Read); model = model with { Storage = model.Storage.Select(s => s with { Disk = WithTest(s.Disk) }).ToList() }; }
-        finally { UseWaitCursor = false; }
+        finally { Mouse.OverrideCursor = null; }
         BuildPages();
         ShowPage(current);
         pages[current].Say($"Read again at {DateTime.Now:HH:mm}.", Theme.Good);
@@ -263,60 +242,40 @@ internal sealed partial class MainForm : Form
 
     // ---- the driver strip ----
 
-    private sealed class Strip : Canvas
+    private sealed class Strip
     {
-        public readonly Label Words = Make.Label("");
-        public readonly RoundButton Act = new("", "refresh", amber: true) { Visible = false }, Why = new("Why?", width: 80) { Visible = false };
-        public Color Dot = Theme.TextDim;
+        public readonly TextBlock Words = Make.Label("");
+        public readonly LookButton Act = new("", "refresh", amber: true) { Margin = new(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }, Why = new("Why?") { Margin = new(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        public readonly Ellipse Dot = new() { Width = 11, Height = 11, Margin = new(0, 0, 11, 0), VerticalAlignment = VerticalAlignment.Center };
+        public readonly DecoBorder Box;
 
         public Strip()
         {
-            (BackColor, Height) = (Theme.SlateRise, 46);
-            Controls.AddRange([Words, Act, Why]);
-            Resize += (_, _) => Arrange();
-            Paint += (_, e) =>
+            Words.VerticalAlignment = VerticalAlignment.Center;
+            var inside = new DockPanel { MinHeight = 32 };
+            foreach (var (part, side) in new (UIElement, Dock)[] { (Dot, Dock.Left), (Why, Dock.Right), (Act, Dock.Right), (Words, Dock.Left) })
             {
-                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using var b = new SolidBrush(Dot);
-                e.Graphics.FillEllipse(b, 15, (Height - 14) / 2 + 1, 11, 11);
-            };
-        }
-
-        public bool WantAct, WantWhy;
-
-        public void Arrange()
-        {
-            var x = Width - 12;
-            foreach (var (b, wanted) in new[] { (Why, WantWhy), (Act, WantAct) })
-            {
-                b.Visible = wanted;
-                if (!wanted) continue;
-                x -= b.Width;
-                b.Left = x;
-                x -= 8;
+                DockPanel.SetDock(part, side);
+                inside.Children.Add(part);
             }
-            Words.MaximumSize = new(Math.Max(200, x - 44), 0);
-            Height = Math.Max(46, Words.PreferredHeight + 22);
-            Words.Location = new(36, (Height - Words.Height) / 2);
-            Act.Top = Why.Top = (Height - 32) / 2;
-            Invalidate();
+            Box = Make.Box(inside, new(14, 6, 12, 6));
         }
     }
 
     private readonly List<Strip> strips = [];
 
-    private Strip NewStrip()
+    private DecoBorder NewStrip()
     {
         var s = new Strip();
         s.Act.Click += (_, _) => DriverAction();
         s.Why.Click += (_, _) => ShowText("Why the sensor driver matters", Driver().Text
-            + "\r\n\r\nWhy a driver? Windows hides most sensors from programs. PawnIO is a small signed driver that lets Sincere read them. It stays until you remove it in Apps."
-            + "\r\n\r\nWithout it you still get the summary, the disk temperatures and the stress test.");
+            + "\n\nWhy a driver? Windows hides most sensors from programs. PawnIO is a small signed driver that lets Sincere read them. It stays until you remove it in Apps."
+            + "\n\nWithout it you still get the summary, the disk temperatures and the stress test.");
         strips.Add(s);
-        return s;
+        return s.Box;
     }
 
-    private (bool Ready, Color Colour, string Text, string Act, bool Why) Driver()
+    private (bool Ready, Brush Colour, string Text, string Act, bool Why) Driver()
     {
         const string rest = " Temperatures, clocks and fans are off. The rest of the tool still works.";
         if (sample) return (true, Theme.Good, "Sensor driver loaded (PawnIO 2.2.0, sample). Live temperatures, clocks and fans are on.", "", false);
@@ -328,23 +287,15 @@ internal sealed partial class MainForm : Form
         return (true, Theme.Good, $"Sensor driver loaded (PawnIO {version}). Live temperatures, clocks and fans are on.", "", false);
     }
 
-    private string lastDriver = "";
-
     private void UpdateStrips()
     {
         var d = Driver();
         foreach (var s in strips)
         {
-            if (s.Words.Text == d.Text && d.Text == lastDriver) continue;
-            s.Words.Text = d.Text;
-            s.Dot = d.Colour;
-            (s.WantAct, s.WantWhy) = (d.Act.Length > 0, d.Why);
-            s.Act.Text = d.Act;
-            s.Act.Width = TextRenderer.MeasureText(d.Act, Theme.Ui).Width + 50;
-            s.Arrange();
-            (s.Parent as Page)?.Arrange();
+            (s.Words.Text, s.Dot.Fill, s.Act.Words) = (d.Text, d.Colour, d.Act);
+            s.Act.Show(d.Act.Length > 0);
+            s.Why.Show(d.Why);
         }
-        lastDriver = d.Text;
     }
 
     private void DriverAction()
@@ -365,20 +316,16 @@ internal sealed partial class MainForm : Form
 
     private void ShowText(string title, string text)
     {
-        using var f = new Form
+        var words = Make.Label(text);
+        words.Margin = new(0, 0, 0, 18);
+        var ok = new LookButton("OK", width: 90) { IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0) };
+        var f = new Window
         {
-            Text = "Sincere - " + title, BackColor = Theme.Slate, Font = Theme.Ui, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false,
-            FormBorderStyle = FormBorderStyle.FixedDialog, Icon = Icon,
+            Title = "Sincere - " + title, Background = Theme.Slate, Owner = this, Icon = Icon, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
+            Width = 576, SizeToContent = SizeToContent.Height, UseLayoutRounding = true, ShowInTaskbar = false, Content = new StackPanel { Margin = new(22, 18, 22, 14), Children = { words, ok } },
         };
-        var l = Make.Label(text);
-        l.MaximumSize = new(510, 0);
-        l.Location = new(22, 18);
-        var ok = new RoundButton("OK", width: 90);
         ok.Click += (_, _) => f.Close();
-        f.Controls.AddRange([l, ok]);
-        f.ClientSize = new(560, l.PreferredHeight + 18 + 64);
-        ok.Location = new(f.ClientSize.Width - 112, f.ClientSize.Height - 46);
-        f.ShowDialog(this);
+        f.ShowDialog();
     }
 
     // ---- report ----
@@ -403,8 +350,8 @@ internal sealed partial class MainForm : Form
 
     private void Save(string filter, string name, Func<string> text, string what)
     {
-        using var ask = new SaveFileDialog { Filter = filter, FileName = name };
-        if (ask.ShowDialog(this) != DialogResult.OK) return;
+        var ask = new SaveFileDialog { Filter = filter, FileName = name };
+        if (ask.ShowDialog(this) != true) return;
         try
         {
             ReportFile.SaveText(ask.FileName, text());
@@ -417,26 +364,29 @@ internal sealed partial class MainForm : Form
 
     // ---- closing ----
 
-    private bool MayStop(string what) =>
-        (!testRunning || sample || MessageBox.Show(this, $"The disk test is running. Stop it and {what}?", "Sincere", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-        && (!hub.IsLogging || MessageBox.Show(this, $"The sensor log is running. Stop it and {what}?", "Sincere", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes);
+    /// <summary>Windows shutting down is not asked to wait.</summary>
+    public bool WindowsEnds { get; set; }
 
-    protected override void OnFormClosing(FormClosingEventArgs e)
+    private bool MayStop(string what) =>
+        (!testRunning || sample || MessageBox.Show(this, $"The disk test is running. Stop it and {what}?", "Sincere", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        && (!hub.IsLogging || MessageBox.Show(this, $"The sensor log is running. Stop it and {what}?", "Sincere", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+
+    protected override void OnClosing(CancelEventArgs e)
     {
-        // Windows shutting down is not asked to wait.
-        if (e.CloseReason == CloseReason.UserClosing) e.Cancel = !MayStop("close");
-        base.OnFormClosing(e);
+        e.Cancel = !WindowsEnds && !MayStop("close");
+        base.OnClosing(e);
     }
 
-    protected override void OnFormClosed(FormClosedEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
+        closed = true;
         timer.Stop();
         themeTimer.Stop();
         stop.Cancel();
         stress?.Dispose();
         test?.Dispose();
         hub.Dispose();
-        base.OnFormClosed(e);
+        base.OnClosed(e);
         Environment.Exit(0); // a check still waiting for a dying disk must not keep the program alive
     }
 }

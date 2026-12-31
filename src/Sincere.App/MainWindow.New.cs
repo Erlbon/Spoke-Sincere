@@ -1,23 +1,27 @@
-using System.Drawing.Drawing2D;
+using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using Microsoft.Win32;
+using Roda.Common;
 using Sincere.Engine;
 
 namespace Sincere.App;
 
-// The pages Sincere adds, in Ianitor's design: the sensor graph and log, the health check, and the comparison.
-internal sealed partial class MainForm
+// The sensor graph and log, the health check, and the comparison.
+internal sealed partial class MainWindow
 {
     // ---- sensor graph ----
 
     // Checked for colour-blind readers, on dark and on light ground; a sensor keeps its place in the order.
-    private static readonly Color[] OnDark = [.. new[] { "#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263" }.Select(ColorTranslator.FromHtml)];
-    private static readonly Color[] OnLight = [.. new[] { "#1f6fcb", "#c4510f", "#007f68", "#946300", "#c4357a", "#107a1c", "#6a4ce2", "#b8323a" }.Select(ColorTranslator.FromHtml)];
+    private static readonly Brush[] OnDark = [.. new uint[] { 0xFF338CED, 0xFFE76624, 0xFF00A888, 0xFFD28E05, 0xFFE24D8B, 0xFF0AAC23, 0xFF9887EF, 0xFFEB6263 }.Select(Palette.Plain)];
+    private static readonly Brush[] OnLight = [.. new uint[] { 0xFF1F6FCB, 0xFFC4510F, 0xFF007F68, 0xFF946300, 0xFFC4357A, 0xFF107A1C, 0xFF6A4CE2, 0xFFB8323A }.Select(Palette.Plain)];
 
-    private static Color[] Colours => Theme.IsLight ? OnLight : OnDark;
+    private static Brush[] Colours => Theme.IsLight ? OnLight : OnDark;
 
     private readonly Dictionary<string, int> drawn = [];
     private string graphKind = "Temperature", logFile = "", logWords = "";
-    private Func<Color> logColour = () => Theme.TextDim;
+    private Func<Brush> logColour = () => Theme.TextDim;
     private int graphMinutes = 15;
     private Point? mouse;
 
@@ -25,17 +29,15 @@ internal sealed partial class MainForm
     {
         var p = NewPage("Graph");
         p.Header("Sensor graph", "One kind of sensor over time. Click a sensor in the table to draw it or take it away.");
-        var kinds = SensorReader.Kinds.Select(k => (Key: k, Button: Button(k, "", () => ShowKind(k), width: Math.Max(64, TextRenderer.MeasureText(k, Theme.Ui).Width + 24)))).ToList();
-        var times = new[] { 15, 60 }.Select(m => (Key: m, Button: Button(m == 60 ? "1 hour" : $"{m} min", "", () => { graphMinutes = m; p.Update_!(); }, width: 74))).ToList();
-        foreach (var b in kinds.Select(k => k.Button).Concat(times.Select(t => t.Button))) b.Margin = new(0, 0, 6, 6);
-        times[0].Button.Margin = new(16, 0, 6, 6);
-        p.Add(Make.Flow(Theme.Slate, true, [.. kinds.Select(k => k.Button), .. times.Select(t => t.Button)]), 8);
-        var graph = p.Add(new Canvas { Height = 250, BackColor = Theme.SlateDark }, 10);
-        graph.Resize += (_, _) => graph.Invalidate();
-        graph.Paint += (_, e) => PaintGraph(e.Graphics, graph.ClientSize);
-        graph.MouseMove += (_, e) => { mouse = e.Location; graph.Invalidate(); };
-        graph.MouseLeave += (_, _) => { mouse = null; graph.Invalidate(); };
-        var g = p.Add(new Grid(new Col("", 34), new Col("Part"), new Col("Sensor"), new Col("Now", 100, Right: true, Mono: true), new Col("Min", 100, Right: true, Mono: true), new Col("Max", 100, Right: true, Mono: true)), 14);
+        var kinds = SensorReader.Kinds.Select(k => (Key: k, Button: Button(k, "", () => ShowKind(k), view: true))).ToList();
+        var times = new[] { 15, 60 }.Select(m => (Key: m, Button: Button(m == 60 ? "1 hour" : $"{m} min", "", () => { graphMinutes = m; p.Update_!(); }, view: true))).ToList();
+        foreach (var b in kinds.Select(k => k.Button).Concat(times.Select(t => t.Button))) b.Margin = new(0, 0, 4, 4);
+        times[0].Button.Margin = new(20, 0, 4, 4);
+        p.Add(Make.Flow([.. kinds.Select(k => k.Button), .. times.Select(t => t.Button)]), 8);
+        var graph = p.Add(new Drawn(250, PaintGraph), 10);
+        graph.MouseMove += (_, e) => { mouse = e.GetPosition(graph); graph.InvalidateVisual(); };
+        graph.MouseLeave += (_, _) => { mouse = null; graph.InvalidateVisual(); };
+        var g = p.Add(new Table(new Col("", 34), new Col("Part"), new Col("Sensor"), new Col("Now", 100, Right: true, Mono: true), new Col("Min", 100, Right: true, Mono: true), new Col("Max", 100, Right: true, Mono: true)), 14);
         var start = Button("Start log...", "save", StartLog, amber: true);
         var end = Button("Stop log", "", () => { hub.StopLog(); LogEnded("Log saved: " + logFile, () => Theme.Good); });
         p.Buttons(start, end);
@@ -56,18 +58,21 @@ internal sealed partial class MainForm
         p.Update_ = () =>
         {
             if (!chosen && OfKind().Any()) { chosen = true; ShowKind(graphKind); return; }
-            foreach (var (key, b) in kinds) (b.Visible, b.Amber) = (key == graphKind || history.Tracks.Any(t => t.Latest.Kind == key), key == graphKind);
-            foreach (var (key, b) in times) b.Amber = key == graphMinutes;
+            foreach (var (key, b) in kinds)
+            {
+                b.Show(key == graphKind || history.Tracks.Any(t => t.Latest.Kind == key));
+                b.Chosen = key == graphKind;
+            }
+            foreach (var (key, b) in times) b.Chosen = key == graphMinutes;
             var rows = OfKind().Select(t => new Row(drawn.TryGetValue(t.Latest.Id, out var c) ? new Cell("■", Colours[c]) : new Cell("□", Theme.TextFaint), t.Latest.Hardware, t.Latest.Name,
                 Hw.SensorValue(graphKind, t.Latest.Value), new Cell(Hw.SensorValue(graphKind, t.Min), Theme.TextDim), new Cell(Hw.SensorValue(graphKind, t.Max), Theme.TextDim))
                 { Click = () => { Toggle(t); p.Update_!(); } }).ToList();
             if (rows.Count == 0) rows.Add(new(answered ? "No sensor of this kind can be read here." : "Starting the sensors ...") { Note = true });
             var logging = hub.IsLogging;
-            (start.Enabled, start.Amber, end.Enabled, end.Loud) = (!logging, !logging, logging, logging);
+            (start.IsEnabled, start.Amber, end.IsEnabled, end.Loud) = (!logging, !logging, logging, logging);
             if (p.Status!.Text != logWords) p.Say(logWords, logColour());
-            graph.Invalidate();
+            graph.InvalidateVisual();
             g.Set(rows);
-            p.Arrange();
         };
     }
 
@@ -75,13 +80,13 @@ internal sealed partial class MainForm
 
     private async void StartLog()
     {
-        using var ask = new SaveFileDialog
+        var ask = new SaveFileDialog
         {
             Title = "Log all sensors to a new file, on a disk you trust", Filter = "CSV file (*.csv)|*.csv",
             FileName = $"sensors-{Environment.MachineName.ToLowerInvariant()}-{DateTime.Now:yyyy-MM-dd-HHmm}.csv",
             OverwritePrompt = false, // an older log is never written over
         };
-        if (ask.ShowDialog(this) != DialogResult.OK) return;
+        if (ask.ShowDialog(this) != true) return;
         try
         {
             logFile = ask.FileName;
@@ -91,20 +96,17 @@ internal sealed partial class MainForm
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { LogEnded("The log did not start: " + x.Message, () => Theme.Bad); }
     }
 
-    private void LogEnded(string words, Func<Color> colour)
+    private void LogEnded(string words, Func<Brush> colour)
     {
         (logWords, logColour) = (words, colour);
         PaintNav();
         if (pages.TryGetValue("Graph", out var p)) p.Update_!();
     }
 
-    private void PaintGraph(Graphics g, Size size)
+    private void PaintGraph(DrawingContext g, Drawn on)
     {
-        var (w, h) = (size.Width, size.Height);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var edge = new Pen(Theme.Line, 1);
-        g.DrawRectangle(edge, 0, 0, w - 1, h - 1);
-        void Say(string text, Rectangle r, Color c, TextFormatFlags f) => TextRenderer.DrawText(g, text, Theme.Small, r, c, f);
+        var (w, h) = (on.ActualWidth, on.ActualHeight);
+        void Say(string text, double x, double y, double width, Brush b, TextAlignment align = TextAlignment.Left) => g.Write(text, Theme.Small, new(x, y, width, 18), b, on, align);
 
         var lines = history.Tracks.Where(t => drawn.ContainsKey(t.Latest.Id)).ToList();
         var end = lines.SelectMany(t => t.Samples.TakeLast(1)).Select(s => s.Time).DefaultIfEmpty(DateTime.Now).Max();
@@ -112,53 +114,53 @@ internal sealed partial class MainForm
         var values = lines.SelectMany(t => t.Samples).Where(s => s.Time >= start && s.Value is not null).Select(s => s.Value!.Value).ToList();
         if (values.Count == 0)
         {
-            Say(lines.Count == 0 ? "Click a sensor below to draw it." : "No readings yet.", new(0, 0, w, h), Theme.TextDim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Say(lines.Count == 0 ? "Click a sensor below to draw it." : "No readings yet.", 0, h / 2 - 9, w, Theme.TextDim, TextAlignment.Center);
             return;
         }
         var (from, to, step) = GraphScale.Nice(values.Min(), values.Max());
-        var plot = Rectangle.FromLTRB(78, 16, w - 16, h - 26);
-        float X(DateTime t) => plot.Left + (float)((t - start) / (end - start)) * plot.Width;
-        float Y(double v) => plot.Bottom - (float)((v - from) / (to - from)) * plot.Height;
-        using (var faint = new Pen(Theme.SlateRise, 1))
-            for (var v = from; v <= to + step / 2; v += step)
-            {
-                g.DrawLine(faint, plot.Left, Y(v), plot.Right, Y(v));
-                Say(Hw.SensorValue(graphKind, Math.Round(v, 3)), new(4, (int)Y(v) - 9, 68, 18), Theme.TextDim, Grid.Right_);
-            }
+        var plot = new Rect(new Point(78, 16), new Point(w - 16, h - 26));
+        double X(DateTime t) => plot.Left + (t - start) / (end - start) * plot.Width;
+        double Y(double v) => plot.Bottom - (v - from) / (to - from) * plot.Height;
+        for (var v = from; v <= to + step / 2; v += step)
+        {
+            g.Fill(Theme.SlateRise, new(plot.Left, Math.Round(Y(v)), plot.Width, 1));
+            Say(Hw.SensorValue(graphKind, Math.Round(v, 3)), 4, Y(v) - 9, 68, Theme.TextDim, TextAlignment.Right);
+        }
         for (var i = 0; i <= 3; i++)
-            Say((start + (end - start) * (i / 3.0)).ToString("HH:mm", Ic), new(Math.Clamp(plot.Left + plot.Width * i / 3 - 30, plot.Left, plot.Right - 60), plot.Bottom + 5, 60, 18), Theme.TextDim,
-                i == 0 ? Grid.Left_ : i == 3 ? Grid.Right_ : TextFormatFlags.HorizontalCenter);
+            Say((start + (end - start) * (i / 3.0)).ToString("HH:mm", Ic), Math.Clamp(plot.Left + plot.Width * i / 3 - 30, plot.Left, plot.Right - 60), plot.Bottom + 5, 60, Theme.TextDim,
+                i == 0 ? TextAlignment.Left : i == 3 ? TextAlignment.Right : TextAlignment.Center);
 
         foreach (var t in lines)
         {
-            using var pen = new Pen(Colours[drawn[t.Latest.Id]], 2) { LineJoin = LineJoin.Round };
-            var run = new List<PointF>();
-            void Flush() { if (run.Count > 1) g.DrawLines(pen, run.ToArray()); run.Clear(); }
+            var brush = Colours[drawn[t.Latest.Id]];
+            var pen = new Pen(brush, 2) { LineJoin = PenLineJoin.Round };
+            var run = new List<Point>();
+            void Flush() { g.Curve(pen, run); run.Clear(); }
             foreach (var (time, value) in t.Samples.Where(s => s.Time >= start))
                 if (value is { } v) run.Add(new(X(time), Y(v)));
                 else Flush(); // a missing reading is a gap
             Flush();
-            if (t.Samples.LastOrDefault(s => s.Value is not null && s.Time >= start) is { Value: { } last } at)
-                using (var b = new SolidBrush(pen.Color)) g.FillEllipse(b, X(at.Time) - 4, Y(last) - 4, 8, 8);
+            if (t.Samples.LastOrDefault(s => s.Value is not null && s.Time >= start) is { Value: { } last } at) g.DrawEllipse(brush, null, new(X(at.Time), Y(last)), 4, 4);
         }
 
         if (mouse is not { } m || m.X < plot.Left || m.X > plot.Right) return;
-        var wanted = start + (end - start) * ((m.X - plot.Left) / (double)plot.Width);
+        var wanted = start + (end - start) * ((m.X - plot.Left) / plot.Width);
         var near = lines.SelectMany(t => t.Samples).MinBy(s => (s.Time - wanted).Duration()).Time;
         if (near < start) return;
-        g.DrawLine(edge, X(near), plot.Top, X(near), plot.Bottom);
+        var nx = Math.Round(X(near));
+        g.Fill(Theme.Line, new(nx, plot.Top, 1, plot.Height));
         var rows = lines.Select(t => (Colour: Colours[drawn[t.Latest.Id]], Value: t.Samples.FirstOrDefault(s => s.Time == near).Value, t.Latest)).OrderByDescending(r => r.Value ?? double.MinValue)
             .Select(r => (r.Colour, Text: $"{Hw.SensorValue(graphKind, r.Value)}   {r.Latest.Hardware}: {r.Latest.Name}")).ToList();
-        var bw = Math.Min(360, rows.Max(r => TextRenderer.MeasureText(r.Text, Theme.Small).Width) + 40);
-        var box = new Rectangle((int)X(near) + 12 + bw > w ? Math.Max(2, (int)X(near) - 12 - bw) : (int)X(near) + 12, 8, bw, 14 + 18 * (rows.Count + 1));
-        using (var back = new SolidBrush(Theme.SlateRise)) g.FillRectangle(back, box);
-        g.DrawRectangle(edge, box);
-        Say(near.ToString("HH:mm:ss", Ic), new(box.X + 10, box.Y + 5, bw - 20, 18), Theme.TextDim, Grid.Left_);
+        var bw = Math.Min(360, Math.Ceiling(rows.Max(r => Paint.Words(r.Text, Theme.Small, Theme.Text, on).Width)) + 40);
+        var box = new Rect(nx + 12 + bw > w ? Math.Max(2, nx - 12 - bw) : nx + 12, 8, bw, 14 + 18 * (rows.Count + 1));
+        g.DrawGeometry(Theme.Line, null, DecoGeometry.Chamfer(box, new(4), new(0)));
+        g.DrawGeometry(Theme.SlateRise, null, DecoGeometry.Chamfer(box, new(4), new(1)));
+        Say(near.ToString("HH:mm:ss", Ic), box.X + 10, box.Y + 5, bw - 20, Theme.TextDim);
         for (var i = 0; i < rows.Count; i++)
         {
             var y = box.Y + 5 + 18 * (i + 1);
-            using (var b = new SolidBrush(rows[i].Colour)) g.FillRectangle(b, box.X + 10, y + 5, 8, 8);
-            Say(rows[i].Text, new(box.X + 24, y, bw - 30, 18), Theme.Text, Grid.Left_);
+            g.Fill(rows[i].Colour, new(box.X + 10, y + 5, 8, 8));
+            Say(rows[i].Text, box.X + 24, y, bw - 30, Theme.Text);
         }
     }
 
@@ -174,15 +176,16 @@ internal sealed partial class MainForm
         var p = NewPage("Check");
         var sub = p.Header("Health check", "Looking ...");
         var spans = new[] { (1, "1 day"), (7, "7 days"), (30, "30 days"), (365, "1 year"), (3650, "All") }
-            .Select(s => (Days: s.Item1, Button: Button(s.Item2, "", async () => { checkDays = s.Item1; await RunCheck(); }, width: 84))).ToList();
-        p.Add(Make.Flow(Theme.Slate, true, [.. spans.Select(s => s.Button)]), 14);
+            .Select(s => (Days: s.Item1, Button: Button(s.Item2, "", async () => { checkDays = s.Item1; await RunCheck(); }, view: true))).ToList();
+        foreach (var (_, b) in spans) b.Margin = new(0, 0, 4, 4);
+        p.Add(Make.Flow([.. spans.Select(s => s.Button)]), 14);
         var notes = p.Add(Make.Label("", dim: true), 14);
         p.Section("pulse", "Found");
-        var found = p.Add(new Grid(new Col(W: 230, Key: true), new Col()), 16);
+        var found = p.Add(new Table(new Col(W: 230, Key: true), new Col()), 16);
         p.Section("windows", "Events and crash dumps");
-        var events = p.Add(new Grid(new Col("Times", 60, Right: true, Mono: true), new Col("What happened"), new Col("First", 140), new Col("Last", 140)), 16);
+        var events = p.Add(new Table(new Col("Times", 60, Right: true, Mono: true), new Col("What happened"), new Col("First", 140), new Col("Last", 140)), 16);
         p.Section("storage", "Disks");
-        var disks = p.Add(new Grid(new Col(W: 270, Key: true), new Col()), 18);
+        var disks = p.Add(new Table(new Col(W: 270, Key: true), new Col()), 18);
         var save = Button("Save check...", "save", () => Save("Saved check (*.json)|*.json", $"{report!.Machine.ToLowerInvariant()}-{report.TakenAt:yyyy-MM-dd-HHmm}.json", () => ReportFile.ToJson(report), "Check"));
         var copy = Button("Copy as text", "copy", () => Copy(() => ReportText.Report(report!)));
         p.Buttons(Button("Check again", "refresh", async () => await RunCheck()), save, copy, Opens("Reliability history", "perfmon.exe", "/rel"));
@@ -190,14 +193,14 @@ internal sealed partial class MainForm
         CheckReport? shown = null;
         p.Update_ = () =>
         {
-            foreach (var (days, b) in spans) (b.Amber, b.Enabled) = (days == checkDays, !checking);
-            (save.Enabled, copy.Enabled) = (report is not null, report is not null);
+            foreach (var (days, b) in spans) (b.Chosen, b.IsEnabled) = (days == checkDays, !checking);
+            (save.IsEnabled, copy.IsEnabled) = (report is not null, report is not null);
             sub.Text = checking ? "Checking ..." : checkProblem.Length > 0 ? checkProblem
                 : report is null ? "" : $"{report.Machine}, {ReportText.When(report.Window.From)} to {ReportText.When(report.Window.To)}. Red and amber need a look.";
             if (report is not { } r || shown == r) return;
             shown = r;
-            notes.Text = string.Join("\r\n", r.Notes);
-            notes.Visible = r.Notes.Count > 0;
+            notes.Text = string.Join("\n", r.Notes);
+            notes.Show(r.Notes.Count > 0);
 
             var noEvents = r.Unread.Contains("the event log");
             static Cell Number(int n, bool unread) => unread ? new Cell("Not read", Theme.Warn) : n == 0 ? new Cell("None", Theme.Good) : new Cell(n.ToString(Ic), Theme.Bad);
@@ -214,8 +217,7 @@ internal sealed partial class MainForm
 
             disks.Set(r.Unread.Contains("the disks") ? [new("The disks could not be read.") { Note = true }] : r.Disks.Select(d => new Row(d.Model,
                 new Cell($"{Hw.Health(d.Health)}, {ReportText.Size(d.Size)} {d.Bus}{(d.Link is { } l ? ", " + l.Short : "")}{(d.Test is { } t ? "\n" + t.Words : "")}", d.IsConcern ? d.Health == "Warning" ? Theme.Warn : Theme.Bad : Theme.Good,
-                    d.CountersRead ? ReportText.Counters(d) : "Temperature, wear, errors and hours need administrator", Wrap: true)) { H = 48, Base = 48, Icon = "badge:" + d.Badge }).ToList());
-            p.Arrange();
+                    d.CountersRead ? ReportText.Counters(d) : "Temperature, wear, errors and hours need administrator", Wrap: true)) { H = 48, Icon = "badge:" + d.Badge }).ToList());
         };
     }
 
@@ -244,22 +246,21 @@ internal sealed partial class MainForm
     {
         var p = NewPage("Compare");
         var sub = p.Header("Compare", "Save a check on each PC (or before and after a change), then add them here. Amber: the checks differ.");
-        var table = p.Add(new Grid(new Col()), 16);
+        var table = p.Add(new Table(new Col()), 16);
         p.Section("storage", "Disks");
-        var disks = p.Add(new Grid(new Col(W: 270, Key: true), new Col()), 18);
+        var disks = p.Add(new Table(new Col(W: 270, Key: true), new Col()), 18);
         p.AllowDrop = true;
-        p.DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
-        p.DragDrop += (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) AddSaved(files); };
+        p.DragOver += (_, e) => (e.Effects, e.Handled) = (e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None, true);
+        p.Drop += (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) AddSaved(files); };
         p.Buttons(
             Button("Add saved checks...", "copy", () =>
             {
-                using var ask = new OpenFileDialog { Filter = "Saved checks (*.json)|*.json", Multiselect = true };
-                if (ask.ShowDialog(this) == DialogResult.OK) AddSaved(ask.FileNames);
+                var ask = new OpenFileDialog { Filter = "Saved checks (*.json)|*.json", Multiselect = true };
+                if (ask.ShowDialog(this) == true) AddSaved(ask.FileNames);
             }, amber: true),
-            Button("Add this PC's check", "pulse", () => { if (report is null) p.Say("The check of this PC is not finished yet."); else { Keep(report); compareWords = ""; Show(); } }),
-            Button("Clear", "", () => { reports.Clear(); compareWords = ""; Show(); }));
+            Button("Add this PC's check", "pulse", () => { if (report is null) p.Say("The check of this PC is not finished yet."); else { Keep(report); compareWords = ""; Fill(); } }),
+            Button("Clear", "", () => { reports.Clear(); compareWords = ""; Fill(); }));
 
-        void Show() { Fill(); p.Arrange(); }
         void Fill()
         {
             p.Say(compareWords, Theme.Warn);
@@ -293,7 +294,7 @@ internal sealed partial class MainForm
         {
             if (shown is not null && shown.SequenceEqual(reports)) return;
             shown = [.. reports];
-            Show();
+            Fill();
         };
     }
 

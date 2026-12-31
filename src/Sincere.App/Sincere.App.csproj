@@ -1,17 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <AssemblyName>SincereWindow</AssemblyName>
     <RootNamespace>Sincere.App</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Sincere.ico</ApplicationIcon>
-    <!-- Ianitor's measures are in pixels: Windows scales the window, and draws its text sharp. -->
-    <ApplicationHighDpiMode>DpiUnawareGdiScaled</ApplicationHighDpiMode>
-    <!-- Labels as Windows PowerShell draws them for Ianitor: this sets the spacing of every page. -->
-    <ApplicationUseCompatibleTextRendering>true</ApplicationUseCompatibleTextRendering>
-    <NoWarn>$(NoWarn);WFO1000</NoWarn>
     <SelfContained Condition="'$(_IsPublishing)' == 'true'">true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -27,4 +22,5 @@
     <EmbeddedResource Include="Sincere.ico" LogicalName="Sincere.ico" />
     <EmbeddedResource Include="Sincere-light.ico" LogicalName="Sincere-light.ico" />
   </ItemGroup>
+  <Import Project="..\..\Roda-Look\Roda-Look.props" />
 </Project>

@@ -1,4 +1,9 @@
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 namespace Sincere.App;
@@ -11,33 +16,46 @@ internal sealed class WindowIcon
 {
     private const string key = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 
-    private static readonly Icon dark = Load("Sincere.ico"), light = Load("Sincere-light.ico");
+    private static readonly byte[] dark = Load("Sincere.ico"), light = Load("Sincere-light.ico");
+    private static readonly Lazy<nint> darkBig = new(() => Handle(dark)), lightBig = new(() => Handle(light));
 
     private (bool Programs, bool Taskbar)? shown;
 
-    private static Icon Load(string name)
+    private static byte[] Load(string name)
     {
-        using var s = typeof(WindowIcon).Assembly.GetManifestResourceStream(name);
-        return new(s!);
+        using var s = typeof(WindowIcon).Assembly.GetManifestResourceStream(name)!;
+        using var m = new MemoryStream();
+        s.CopyTo(m);
+        return m.ToArray();
     }
 
     /// <summary>One picture of the icon, for a page: that follows the page's own theme.</summary>
-    public static Bitmap Picture(bool onLight, int size)
-    {
-        using var i = new Icon(onLight ? light : dark, size, size);
-        return i.ToBitmap();
-    }
+    public static ImageSource Picture(bool onLight, double size) =>
+        new IconBitmapDecoder(new MemoryStream(onLight ? light : dark), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderBy(f => f.PixelWidth).First(f => f.PixelWidth >= size);
 
     /// <summary>Puts the right icons on the window, when they are not there already.</summary>
-    public void Follow(Form form, bool again = false)
+    public void Follow(Window window)
     {
-        var now = (Programs: IsLight("AppsUseLightTheme", true), Taskbar: IsLight("SystemUsesLightTheme", false));
-        if (!form.IsHandleCreated || now == shown && !again) return;
+        var now = (Programs: ProgramsAreLight, Taskbar: IsLight("SystemUsesLightTheme", false));
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == 0 || now == shown) return;
         shown = now;
-        form.Icon = now.Programs ? light : dark;
-        // Form.Icon sets both; the large one, which the taskbar uses, goes by Windows' other setting.
-        SendMessage(form.Handle, WmSetIcon, IconBig, (now.Taskbar ? light : dark).Handle);
+        window.Icon = BitmapFrame.Create(new MemoryStream(now.Programs ? light : dark));
+        // Window.Icon sets both; the large one, which the taskbar uses, goes by Windows' other setting.
+        SendMessage(handle, WmSetIcon, IconBig, (now.Taskbar ? lightBig : darkBig).Value);
     }
+
+    /// <summary>The icon at the taskbar's size, as a handle that Windows keeps for as long as the program runs.</summary>
+    private static nint Handle(byte[] ico)
+    {
+        var want = GetSystemMetrics(SmCxIcon);
+        var sizes = Enumerable.Range(0, BitConverter.ToUInt16(ico, 4)).Select(n => 6 + 16 * n)
+            .Select(at => (Size: ico[at] == 0 ? 256 : ico[at], Length: BitConverter.ToInt32(ico, at + 8), At: BitConverter.ToInt32(ico, at + 12))).OrderBy(e => e.Size).ToList();
+        var best = sizes.Find(e => e.Size >= want) is { Length: > 0 } found ? found : sizes[^1];
+        return CreateIconFromResourceEx(ico[best.At..(best.At + best.Length)], best.Length, true, 0x00030000, want, want, 0);
+    }
+
+    public static bool ProgramsAreLight => IsLight("AppsUseLightTheme", true);
 
     private static bool IsLight(string name, bool otherwise)
     {
@@ -49,9 +67,15 @@ internal sealed class WindowIcon
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return otherwise; }
     }
 
-    private const int WmSetIcon = 0x80;
+    private const int WmSetIcon = 0x80, SmCxIcon = 11;
     private const nint IconBig = 1;
 
     [DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern nint SendMessage(nint window, int message, nint w, nint l);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern nint CreateIconFromResourceEx(byte[] bits, int length, bool icon, int version, int cx, int cy, int flags);
 }
