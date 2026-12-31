@@ -161,7 +161,7 @@ internal sealed partial class MainWindow : Window
             b.Picture(stressing ? "flame" : icon, stressing || logging || here ? Theme.Amber : Theme.TextDim);
             b.Words = stressing ? "Stress test running" : logging ? key == "Storage" ? "Disk test running" : "Log is running" : text;
         }
-        Title = "Sincere - " + Nav.First(n => n.Key == current).Text + (stress is not null ? "  [Stress test is running]" : "");
+        Title = "Sincere - " + RodaLanguage.Text(Nav.First(n => n.Key == current).Text) + (stress is not null ? $"  [{RodaLanguage.Text("Stress test is running")}]" : "");
     }
 
     public void ShowPage(string name)
@@ -315,7 +315,7 @@ internal sealed partial class MainWindow : Window
         Close();
     }
 
-    private void ShowText(string title, string text) => RodaQuestion.Tell(this, text, "Sincere - " + title);
+    private void ShowText(string title, string text) => RodaQuestion.Tell(this, text, "Sincere - " + RodaLanguage.Text(title));
 
     // ---- report ----
 
@@ -339,7 +339,7 @@ internal sealed partial class MainWindow : Window
 
     private void Save(string filter, string name, Func<string> text, string what)
     {
-        var ask = new SaveFileDialog { Filter = filter, FileName = name };
+        var ask = new SaveFileDialog { Filter = RodaLanguage.Text(filter), FileName = name };
         if (ask.ShowDialog(this) != true) return;
         try
         {
