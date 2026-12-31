@@ -21,7 +21,8 @@ internal static class Program
         var render = Array.IndexOf(args, "--render");
         var folder = render >= 0 && render + 1 < args.Length ? args[render + 1] : null;
         var app = new Application();
-        if (folder is null) RodaErrors.Catch(app, "Sincere");
+        RodaLanguage.Start(app.Resources);
+        if (folder is null) RodaErrors.Catch(app, "Sincere", RodaLanguage.Norwegian);
         else app.DispatcherUnhandledException += (_, e) =>
         {
             File.WriteAllText(Path.Combine(folder, "error.txt"), e.Exception.ToString());

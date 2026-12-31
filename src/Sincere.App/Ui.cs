@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -167,9 +168,19 @@ internal static class Paint
         g.Fill(brush, new(r.Right - 1, r.Y, 1, r.Height));
     }
 
+    /// <summary>In the user's language. A value is often a list ("3.1 GHz base, 4.7 GHz max"): each part has its own words then.</summary>
+    public static string Shown(string? text)
+    {
+        if (!RodaLanguage.Norwegian || string.IsNullOrEmpty(text)) return text ?? "";
+        var parts = Regex.Split(text, "(, | - |; |\n)");
+        var shown = Array.ConvertAll(parts, RodaLanguage.Text);
+        var all = Enumerable.Range(0, parts.Length).All(i => i % 2 == 1 || shown[i] != parts[i]);
+        return !all && RodaLanguage.Text(text) is { } whole && whole != text ? whole : string.Concat(shown);
+    }
+
     public static FormattedText Words(string? text, Face font, Brush brush, Visual on, double width = 0, bool wrap = false, TextAlignment align = TextAlignment.Left)
     {
-        var t = new FormattedText(text ?? "", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font.Family, FontStyles.Normal, font.Weight, FontStretches.Normal), font.Size, brush,
+        var t = new FormattedText(Shown(text), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font.Family, FontStyles.Normal, font.Weight, FontStretches.Normal), font.Size, brush,
             VisualTreeHelper.GetDpi(on).PixelsPerDip);
         if (width <= 0) return t;
         (t.MaxTextWidth, t.TextAlignment) = (width, align);
@@ -342,7 +353,7 @@ internal sealed class Table : FrameworkElement
     {
         rows = now;
         // A painted table is silent to a screen reader; this is what it reads.
-        AutomationProperties.SetName(this, string.Join("\n", rows.Select(r => string.Join(" ", r.Cells.Where(c => c is not null).Select(c => c!.Text + " " + c.Sub + string.Concat((c.Bars ?? []).Select(b => $" {b.Label} {b.Text}")))))));
+        AutomationProperties.SetName(this, string.Join("\n", rows.Select(r => string.Join(" ", r.Cells.Where(c => c is not null).Select(c => Paint.Shown(c!.Text) + " " + Paint.Shown(c.Sub) + string.Concat((c.Bars ?? []).Select(b => $" {Paint.Shown(b.Label)} {Paint.Shown(b.Text)}")))))));
         InvalidateMeasure();
         InvalidateVisual();
     }

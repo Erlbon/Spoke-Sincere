@@ -82,7 +82,7 @@ internal sealed partial class MainWindow
     {
         var ask = new SaveFileDialog
         {
-            Title = "Log all sensors to a new file, on a disk you trust", Filter = "CSV file (*.csv)|*.csv",
+            Title = RodaLanguage.Text("Log all sensors to a new file, on a disk you trust"), Filter = RodaLanguage.Text("CSV file (*.csv)|*.csv"),
             FileName = $"sensors-{Environment.MachineName.ToLowerInvariant()}-{DateTime.Now:yyyy-MM-dd-HHmm}.csv",
             OverwritePrompt = false, // an older log is never written over
         };
@@ -255,7 +255,7 @@ internal sealed partial class MainWindow
         p.Buttons(
             Button("Add saved checks...", "copy", () =>
             {
-                var ask = new OpenFileDialog { Filter = "Saved checks (*.json)|*.json", Multiselect = true };
+                var ask = new OpenFileDialog { Filter = RodaLanguage.Text("Saved checks (*.json)|*.json"), Multiselect = true };
                 if (ask.ShowDialog(this) == true) AddSaved(ask.FileNames);
             }, amber: true),
             Button("Add this PC's check", "pulse", () => { if (report is null) p.Say("The check of this PC is not finished yet."); else { Keep(report); compareWords = ""; Fill(); } }),
