@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Roda.Common;
 using Sincere.Engine;
 
 namespace Sincere.App;
@@ -20,11 +21,11 @@ internal static class Program
         var render = Array.IndexOf(args, "--render");
         var folder = render >= 0 && render + 1 < args.Length ? args[render + 1] : null;
         var app = new Application();
-        app.DispatcherUnhandledException += (_, e) =>
+        if (folder is null) RodaErrors.Catch(app, "Sincere");
+        else app.DispatcherUnhandledException += (_, e) =>
         {
-            e.Handled = true;
-            if (folder is not null) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.Exception.ToString()); Environment.Exit(1); }
-            MessageBox.Show(e.Exception.Message, "Sincere", MessageBoxButton.OK, MessageBoxImage.Error);
+            File.WriteAllText(Path.Combine(folder, "error.txt"), e.Exception.ToString());
+            Environment.Exit(1);
         };
         foreach (var file in new[] { "Window", "ScrollBar" })
             app.Resources.MergedDictionaries.Add(new() { Source = new($"/SincereWindow;component/Roda-Look/{file}.xaml", UriKind.Relative) });
@@ -33,7 +34,8 @@ internal static class Program
         var window = new MainWindow(args.Contains("--sample"));
         app.SessionEnding += (_, _) => window.WindowsEnds = true;
         if (saved.Count > 0) { window.AddSaved(saved); if (folder is null) window.Loaded += (_, _) => window.ShowPage("Compare"); }
-        if (folder is not null)
+        if (folder is null) WindowPlace.Remember(window, "Sincere");
+        else
         {
             (window.ShowInTaskbar, window.ShowActivated, window.WindowStartupLocation, window.Left, window.Top) = (false, false, WindowStartupLocation.Manual, -20000, -20000);
             window.ContentRendered += async (_, _) => { await window.Ready; window.ShowPage("Network"); await Task.Delay(6000); await Draw(window, folder); window.Close(); };
