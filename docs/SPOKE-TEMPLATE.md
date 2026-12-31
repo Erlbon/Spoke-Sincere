@@ -1,6 +1,6 @@
 # What every new Spoke shares
 
-The user's choice, 11 December 2026. Sincere is the example: copy its files and change the words. A program ported from Ianitor keeps Ianitor's look everywhere else.
+The user's choice, 11 December 2026. Sincere is the example: copy its files and change the words. Everywhere else Sincere has Roda's look, from the submodule `Roda-Look` (31 December 2026).
 
 ## About: an entry in a dictionary
 
@@ -15,7 +15,7 @@ From top to bottom, on the page's own background. No table, no boxes.
    `Built with <each part, linked to its own page>.` Anything the program needs but does not bring is named as an extra download.
 6. **The bottom row**, under a thin line: "made by erlbon" on the left, the erlbon mark in the right corner. Both open https://erlbon.github.io. The mark is the one in `art/erlbon` (joined at the top, chosen 11 December 2026): black on a light theme, white on a dark one, never another colour.
 
-Files: `MainForm.About.cs` (the words), `AboutEntry.cs` (items 1 to 3, and the linked text), `MadeBy.cs` (item 6). The build date comes from `Directory.Build.props` and `Feedback.BuildDate`.
+Files: `MainWindow.About.cs` (the words), `AboutEntry.cs` (items 1 to 3, and the linked text), `MadeBy.cs` (item 6). The build date comes from `Directory.Build.props` and `Feedback.BuildDate`.
 
 ## A dark and a light icon
 

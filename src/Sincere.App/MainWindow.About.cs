@@ -1,17 +1,18 @@
+using System.Windows;
 using Sincere.Engine;
 
 namespace Sincere.App;
 
-internal sealed partial class MainForm
+internal sealed partial class MainWindow
 {
-    private readonly ToolTip tip = new();
+    private MadeBy madeBy = null!;
 
     /// <summary>An entry in a dictionary, then quiet lines. docs\SPOKE-TEMPLATE.md: every new Spoke's About is made this way.</summary>
     private void BuildAbout()
     {
         var p = NewPage("About");
-        content.Controls.Add(madeBy = new MadeBy(() => Open("The website", Feedback.Erlbon)) { Visible = false });
-        madeBy.SendToBack();
+        content.Children.Add(madeBy = new MadeBy(() => Open("The website", Feedback.Erlbon)) { VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed });
+        p.Padding = new(0, 0, 0, MadeBy.Tall);
 
         p.Add(new AboutEntry("sin·cere", "adjective, from Latin sincerus",
             "sound, whole, genuine.",
@@ -20,10 +21,8 @@ internal sealed partial class MainForm
         var about = Feedback.About(model!, elevated, SensorReader.DriverVersion());
         var send = Opens("Send feedback...", Feedback.Link(about), icon: "send");
         send.Amber = true;
-        tip.SetToolTip(send, "Opens a public page on GitHub, with a few facts about this PC filled in.\nNothing is sent until you send it there.");
-        p.Status = Make.Label("", dim: true);
-        p.Status.Margin = new(4, 7, 0, 0);
-        p.Add(Make.Flow(Theme.Slate, true, send, p.Status), 24);
+        send.ToolTip = "Opens a public page on GitHub, with a few facts about this PC filled in.\nNothing is sent until you send it there.";
+        p.Buttons(send);
 
         void Follow(string name, string page) => Open(name, page);
         p.Add(new LinkText($"Version {Feedback.Version}, built {Feedback.BuildDate}   ·   Apache License 2.0   ·   [Sincere on GitHub]   ·   [Roda]", Follow,
