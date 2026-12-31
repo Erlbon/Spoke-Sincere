@@ -89,7 +89,7 @@ internal sealed partial class MainWindow
         {
             // The thermal zones are read only on this page: look now, so that the question is right about the heat limit.
             if (CpuNow() is null) zones = await Task.Run(HardwareReader.ThermalZones);
-            if (closed || MessageBox.Show(this, StressTest.Question(CpuNow()), "CPU stress test", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (closed || RodaQuestion.Ask(this, StressTest.Question(CpuNow()), "CPU stress test", "Start the test", safe: true, sign: RodaQuestion.Warning) != true) return;
         }
         finally { stressAsking = false; }
         stressLine.Clear();
@@ -161,7 +161,7 @@ internal sealed partial class MainWindow
         ShowStressButtons();
         ShowPage(why is null ? current : "Sensors");
         // Not from inside the timer's own turn: the box would hold up the next reading.
-        if (why is not null) Post(() => MessageBox.Show(this, why, "Stress test stopped"));
+        if (why is not null) Post(() => RodaQuestion.Tell(this, why, "Stress test stopped", RodaQuestion.Warning));
     }
 
     private void PaintStress(DrawingContext g, Drawn on)

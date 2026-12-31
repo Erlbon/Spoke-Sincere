@@ -53,7 +53,8 @@ internal sealed partial class MainWindow : Window
         Title = "Sincere";
         var area = SystemParameters.WorkArea;
         (Width, Height, MinWidth, MinHeight) = (Math.Min(1076, area.Width), Math.Min(759, area.Height), 836, 719);
-        (WindowStartupLocation, UseLayoutRounding, Content) = (WindowStartupLocation.CenterScreen, true, all);
+        (WindowStartupLocation, Content) = (WindowStartupLocation.CenterScreen, all);
+        SetResourceReference(StyleProperty, "RodaWindow");
         Colour();
 
         hub.Arrived += (time, readings) => Post(() =>
@@ -314,19 +315,7 @@ internal sealed partial class MainWindow : Window
         Close();
     }
 
-    private void ShowText(string title, string text)
-    {
-        var words = Make.Label(text);
-        words.Margin = new(0, 0, 0, 18);
-        var ok = new LookButton("OK", width: 90) { IsDefault = true, IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0) };
-        var f = new Window
-        {
-            Title = "Sincere - " + title, Background = Theme.Slate, Owner = this, Icon = Icon, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
-            Width = 576, SizeToContent = SizeToContent.Height, UseLayoutRounding = true, ShowInTaskbar = false, Content = new StackPanel { Margin = new(22, 18, 22, 14), Children = { words, ok } },
-        };
-        ok.Click += (_, _) => f.Close();
-        f.ShowDialog();
-    }
+    private void ShowText(string title, string text) => RodaQuestion.Tell(this, text, "Sincere - " + title);
 
     // ---- report ----
 
@@ -368,8 +357,8 @@ internal sealed partial class MainWindow : Window
     public bool WindowsEnds { get; set; }
 
     private bool MayStop(string what) =>
-        (!testRunning || sample || MessageBox.Show(this, $"The disk test is running. Stop it and {what}?", "Sincere", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-        && (!hub.IsLogging || MessageBox.Show(this, $"The sensor log is running. Stop it and {what}?", "Sincere", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+        (!testRunning || sample || RodaQuestion.Ask(this, $"The disk test is running. Stop it and {what}?", "Sincere", $"Stop and {what}") == true)
+        && (!hub.IsLogging || RodaQuestion.Ask(this, $"The sensor log is running. Stop it and {what}?", "Sincere", $"Stop and {what}") == true);
 
     protected override void OnClosing(CancelEventArgs e)
     {
